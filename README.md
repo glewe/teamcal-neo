@@ -1,4 +1,4 @@
-# TeamCal Neo 5
+# TeamCal Neo 6
 
 [![PHP](https://img.shields.io/badge/Language-PHP-8892BF.svg)](https://www.php.net/)
 [![JS](https://img.shields.io/badge/Language-JavaScript-f1e05a.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
@@ -16,51 +16,46 @@ TeamCal Neo is a day-based online calendar that allows to easily manage your tea
 
 ![TeamCal Neo](https://github.com/glewe/teamcal-neo/blob/master/doc/calendar.png)
 
-## New in Version 5
+## New in Version 6
 
-TeamCal Neo 5.0.0 is a new major release. The application has been completely refactored to make it faster and more secure, e.g.
+TeamCal Neo 6.0.0 is a new major release. The database has been completely restructured to make it faster, more reliable and more secure:
 
-- the file and folder structure has been changed
-- the legacy language files are removed and have been replaced by the new language architecture (separate files for each controller)
-- the application follows strict PSR-4 autoloading
-- the application uses Twig for templating
-- the application uses Composer for dependency management
-- the application uses PHPStan for static analysis
-- the application uses PHPUnit for testing
-- the application uses phpDocumentor for documentation
+- InnoDB tables with foreign keys, so the database itself keeps the data consistent
+- Numeric user IDs instead of usernames as references between tables
+- One row per absence day instead of one row per user and month
+- One row per regional holiday instead of one row per region and month
+- Much faster calendar loading
+
+> **Upgrading from 5.x:** 6.0.0 is not compatible with a 5.x database. You must be on 5.3.7 first.
+> Your data is carried over by the new **Import from 5.3.7** function in Database Administration
+> (no command line needed) or, alternatively, by a migration script on the command line.
+> See the [Update Guide](https://github.com/glewe/teamcal-neo/blob/master/doc/UPGRADEINFO.md) for details.
 
 ### Bugfixes
 
-- Fixed admin users not seeing all groups on Notification tab
+- Fixed error on saving a regional calendar (6.0.2)
+- Fixed the browser Back button asking to resubmit the form after saving in the calendar editor (6.0.2)
+- Fixed jQuery 4.0.0 `now()` bug (6.0.1)
 
 ### Features
 
-- Added new languages Spanish and French (via AI translators so forgive any mistakes)
-- Added new demo groups and users
-- Added three new statistics: Trends, Day of Week, Duration
-- Added Summernote WYSIWYG editor
+- Added import of a 5.3.7 installation (data, avatars, attachments and settings) from within Database Administration
+- Added command line migration script for an in-place upgrade from 5.3.7
 
 ### Improvements
 
-- Updated sample database (split in core and demo data)
-- Updated Bootstrap Icons 1.11.3 to 1.13.1
-- Updated Datatables 2.2.0 to 2.3.6
-- Updated ChartJs 4.4.7 to 4.5.1
-- Updated jQuery 3.7.1 to 4.0.0
-- Updated jQuery UI 1.14.1 to 1.14.2
-- Replaced Securimage CAPTCHA with new internal CaptchaService (Math + Honeypot)
-- Set focus on search input in calendar user search dialog
-- Allow multiple absence types in absence monitoring
-- Implemented a much nicer email template for notifications
-- Added "default" to the user profile option "Menu Position" (global setting)
-- Tooltip Counter for absences in the calendar now shows (taken current month/taken current year)
+- Refactored the database to a modern, secure and performing structure
+- Improved performance of calendar loading
+- Protected non-public files and folders (e.g. `.env`) from web access on Apache via `.htaccess` (6.0.2)
+- Calendar view filters are kept for anonymous visitors during the browser session (6.0.2)
+- Enhanced LDAP configuration documentation and connection handling, added return code 97 for failed anonymous bind
+- Enhanced security by validating action names in the legacy dispatcher
+- Updated dependencies
 
 ### Removals
 
-- Removed obsolete Securimage module
-- Removed option to display viewport info in the footer
-- Removed Google+ and Skype fields from user profile (added Instagram, TikTok and Xing)
-- Removed the old demo groups and users
+- Removed obsolete Chart.js 4.4.7 folder
+- Removed Syntaxhighlighter addon (not used anymore)
 
 ## Resources
 
@@ -82,8 +77,8 @@ TeamCal Neo 5.0.0 is a new major release. The application has been completely re
 
 ## Requirements
 
-- PHP 8.1 or later
-- MySQL or MariaDB
+- PHP 8.2 or later
+- MariaDB 10.4 or later, or MySQL 8.0 or later
 - PHP extensions: `curl`, `pdo`, `pdo_mysql`, `mbstring`, `json`
 
 See the [Installation Guide](https://github.com/glewe/teamcal-neo/blob/master/doc/INSTALL.md) for details.

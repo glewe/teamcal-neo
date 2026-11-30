@@ -4,8 +4,8 @@
 
 TeamCal Neo requires the following on the web server:
 
-- PHP 8.1 or later
-- MySQL or MariaDB
+- PHP 8.2 or later
+- MariaDB 10.4 or later, or MySQL 8.0 or later
 - The following PHP extensions (all bundled with most PHP distributions, but on minimal installs such as Debian's `libapache2-mod-php` they may need to be installed separately):
   - `curl` (e.g. `apt install php-curl`) — required for license server communication
   - `pdo` and `pdo_mysql` — required for database access
