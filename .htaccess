@@ -1,0 +1,26 @@
+# TeamCal Neo - web server access rules (Apache 2.4)
+#
+# Only index.php and the public/ folder are meant to be reached from a browser.
+# Everything else (configuration, .env, source code, templates, SQL scripts,
+# vendor packages) must not be served. The folders below also carry their own
+# .htaccess with "Require all denied", so they stay protected when
+# mod_rewrite is not available.
+#
+# On nginx or other servers, apply equivalent rules in the server configuration.
+
+Options -Indexes
+
+# Dot files (.env, .git, .htaccess, ...)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+# Dependency and build manifests in the application root
+<FilesMatch "^(composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml.*|phpstan\.neon|.*\.md)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(cache|config|doc|resources|sql|src|temp|tests|tools|vendor|views)(/|$) - [F,L]
+</IfModule>

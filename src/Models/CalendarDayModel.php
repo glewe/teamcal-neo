@@ -113,8 +113,9 @@ class CalendarDayModel
   /**
    * Sets (or clears) the holiday override for a single region/day.
    *
-   * Setting holidayId to 1 (Business Day, the default) deletes any existing
-   * override row instead of storing a redundant "no override" row.
+   * Setting holidayId to 1 (Business Day, the default) - or the legacy 0
+   * ("no holiday") - deletes any existing override row instead of storing a
+   * redundant "no override" row.
    *
    * @param string     $year      Year (YYYY)
    * @param string|int $month     Month (1-12)
@@ -127,7 +128,9 @@ class CalendarDayModel
   public function setHoliday(string $year, string|int $month, string|int $day, string|int $regionId, string|int $holidayId): bool {
     $date = self::toDate($year, $month, $day);
 
-    if ((int) $holidayId === 1) {
+    // 1 = Business Day (the default). 0 is the legacy "no holiday" value and
+    // is not a valid holidays.id, so both mean "clear the override".
+    if ((int) $holidayId <= 1) {
       $query = $this->db->prepare("DELETE FROM {$this->table} WHERE region_id = :region AND day = :day");
       $query->bindValue(':region', (int) $regionId, PDO::PARAM_INT);
       $query->bindValue(':day', $date);

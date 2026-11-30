@@ -105,7 +105,7 @@ class MontheditController extends BaseController
       if (isset($_POST['btn_save'])) {
         for ($i = 1; $i <= $viewData['dateInfo']['daysInMonth']; $i++) {
           $key = 'opt_hol_' . $i;
-          if (isset($_POST[$key])) {
+          if (isset($_POST[$key]) && ctype_digit((string) $_POST[$key])) {
             $this->calendarDayModel->setHoliday($viewData['year'], $viewData['month'], (string) $i, $viewData['regionid'], $_POST[$key]);
           }
         }
@@ -167,6 +167,11 @@ class MontheditController extends BaseController
     // Prepare View Data
     $viewData['M']         = CalendarDayModel::buildWeekdayGrid($viewData['year'], $viewData['month']);
     $holidayMap            = $this->calendarDayModel->getMonthMap($viewData['year'], $viewData['month'], $viewData['regionid']);
+    foreach ($holidayMap as $day => $holId) {
+      // The view selects the radio button per day via attribute(M, 'hol' ~ i).
+      // 1 (Business Day) means "no override" and checks the clear button.
+      $viewData['M']['hol' . $day] = $holId;
+    }
     $viewData['holidays']  = $this->holidayModel->getAllCustom();
 
     $viewData['dayStyles'] = [];

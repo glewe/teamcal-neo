@@ -207,7 +207,7 @@
                   <td class="m-label">{{ LANG.monthedit_clearHoliday }}</td>
                   {% for i in daystart..dayend %}
                     {% set prop = 'hol' ~ i %}
-                    <td class="m-label text-center"><input class="form-check-input" name="opt_hol_{{ i }}" type="radio" value="0" {{ (attribute(M, prop) == 0) ? ' checked' : '' }}></td>
+                    <td class="m-label text-center"><input class="form-check-input" name="opt_hol_{{ i }}" type="radio" value="1" {{ (attribute(M, prop) == 1) ? ' checked' : '' }}></td>
                   {% endfor %}
                 </tr>
               </tbody>

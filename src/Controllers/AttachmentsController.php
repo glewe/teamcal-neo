@@ -68,12 +68,16 @@ class AttachmentsController extends BaseController
     $allUsers                = $this->userModel->getAll();
     $fileMetadata            = [];
     foreach ($files as $file) {
-      $fid                 = $this->attachmentModel->getId($file);
+      $fid = $this->attachmentModel->getId($file);
+      if ($fid === false) {
+        // File in the upload folder without a database record (e.g. copied in by hand): it has no owner and no access list
+        continue;
+      }
       $owner               = $this->attachmentModel->getUploader($file);
-      $fileMetadata[$file] = ['id' => $fid, 'owner' => $owner];
+      $fileMetadata[$file] = ['id' => (string) $fid, 'owner' => $owner];
     }
 
-    foreach ($files as $file) {
+    foreach (array_keys($fileMetadata) as $file) {
       $fid                  = $fileMetadata[$file]['id'];
       $owner                = $fileMetadata[$file]['owner'];
       $isOwner              = ($this->userLoggedIn->is_system || $this->userLoggedIn->username == $owner);

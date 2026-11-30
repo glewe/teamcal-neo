@@ -518,7 +518,7 @@ class ConfigController extends BaseController
    */
   private function handleClearCache(bool &$showAlert, array &$alertData): void {
     $cache = $this->container->get('Cache');
-    if ($cache->flush()) {
+    if ($cache->flush() && $this->clearTemplateCache()) {
       $showAlert            = true;
       $alertData['type']    = 'success';
       $alertData['title']   = $this->LANG['alert_success_title'];
@@ -534,6 +534,33 @@ class ConfigController extends BaseController
       $alertData['text']    = $this->LANG['config_alert_cache_failed'];
       $alertData['help']    = '';
     }
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Delete the compiled Twig templates in temp/twig.
+   *
+   * In production mode Twig does not recompile changed templates, so the
+   * compiled copies must be removed after the views were updated.
+   *
+   * @return bool True if all files were removed (or the directory does not exist)
+   */
+  private function clearTemplateCache(): bool {
+    $dir = WEBSITE_ROOT . '/temp/twig';
+    if (!is_dir($dir)) {
+      return true;
+    }
+
+    $ok    = true;
+    $items = new \RecursiveIteratorIterator(
+      new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+      \RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($items as $item) {
+      $removed = $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+      $ok      = $ok && $removed;
+    }
+    return $ok;
   }
 
 }

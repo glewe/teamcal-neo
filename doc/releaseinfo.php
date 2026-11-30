@@ -2,6 +2,38 @@
 $releases = [
   //---------------------------------------------------------------------------
   [
+    'version' => '6.0.2',
+    'date' => '2026-11-30',
+    'info' => 'Bugfix and improvement release',
+    'bugfixes' => [
+      [ 'summary' => 'Fix browser Back button asking to resubmit the form after saving in the calendar editor (Post/Redirect/Get)', 'issue' => '' ],
+      [ 'summary' => 'Fix error on saving region calendar', 'issue' => '' ],
+    ],
+    'features' => [
+    ],
+    'improvements' => [
+      [ 'summary' => 'Keep calendar view filters (month, region, group, absence type, search) for anonymous visitors during the browser session', 'issue' => '' ],
+    ],
+    'removals' => [
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
+    'version' => '6.0.1',
+    'date' => '2026-10-18',
+    'info' => 'Bugfix release',
+    'bugfixes' => [
+      [ 'summary' => 'Fix jQuery 4.0.0 now() bug', 'issue' => '' ],
+    ],
+    'features' => [
+    ],
+    'improvements' => [
+    ],
+    'removals' => [
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
     'version' => '6.0.0',
     'date' => '2026-10-01',
     'info' => 'New major release. Must be on 5.3.7 before upgrading. Requires PHP 8.2+ and MariaDB 10.4+ / MySQL 8.0+',

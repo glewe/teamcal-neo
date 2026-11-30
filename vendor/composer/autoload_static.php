@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e
+class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
 {
     public static $files = array (
         '320cde22f66dd4f5d3fd621d3e88b98f' => __DIR__ . '/..' . '/symfony/polyfill-ctype/bootstrap.php',
@@ -617,6 +617,7 @@ class ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e
         'Twig\\ExpressionParser\\PrefixExpressionParserInterface' => __DIR__ . '/..' . '/twig/twig/src/ExpressionParser/PrefixExpressionParserInterface.php',
         'Twig\\ExpressionParser\\Prefix\\GroupingExpressionParser' => __DIR__ . '/..' . '/twig/twig/src/ExpressionParser/Prefix/GroupingExpressionParser.php',
         'Twig\\ExpressionParser\\Prefix\\LiteralExpressionParser' => __DIR__ . '/..' . '/twig/twig/src/ExpressionParser/Prefix/LiteralExpressionParser.php',
+        'Twig\\ExpressionParser\\Prefix\\SpreadExpressionParser' => __DIR__ . '/..' . '/twig/twig/src/ExpressionParser/Prefix/SpreadExpressionParser.php',
         'Twig\\ExpressionParser\\Prefix\\UnaryOperatorExpressionParser' => __DIR__ . '/..' . '/twig/twig/src/ExpressionParser/Prefix/UnaryOperatorExpressionParser.php',
         'Twig\\ExtensionSet' => __DIR__ . '/..' . '/twig/twig/src/ExtensionSet.php',
         'Twig\\Extension\\AbstractExtension' => __DIR__ . '/..' . '/twig/twig/src/Extension/AbstractExtension.php',
@@ -745,6 +746,7 @@ class ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e
         'Twig\\Node\\Expression\\Test\\DefinedTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/DefinedTest.php',
         'Twig\\Node\\Expression\\Test\\DivisiblebyTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/DivisiblebyTest.php',
         'Twig\\Node\\Expression\\Test\\EvenTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/EvenTest.php',
+        'Twig\\Node\\Expression\\Test\\NonStringCoercingInputTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/NonStringCoercingInputTest.php',
         'Twig\\Node\\Expression\\Test\\NullTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/NullTest.php',
         'Twig\\Node\\Expression\\Test\\OddTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/OddTest.php',
         'Twig\\Node\\Expression\\Test\\SameasTest' => __DIR__ . '/..' . '/twig/twig/src/Node/Expression/Test/SameasTest.php',
@@ -1198,10 +1200,10 @@ class ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInit4ca5a71c7677e0abc17199527ff63d8e::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -38,8 +38,8 @@ class CalendarViewController extends BaseController
     if (isset($_GET['month'])) {
       $monthfilter = sanitize($_GET['month']);
     }
-    elseif ($this->isLoggedIn() && $monthfilter = $this->userOptionModel->read($this->userLoggedIn->username, 'calfilterMonth')) {
-      // Loaded from user option
+    elseif ($monthOption = $this->readFilter('calfilterMonth')) {
+      $monthfilter = $monthOption;
     }
     else {
       $monthfilter = date('Y') . date('m');
@@ -52,18 +52,15 @@ class CalendarViewController extends BaseController
       $missingData = true;
     }
     else {
-      if ($this->isLoggedIn())
-        $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterMonth', $monthfilter);
+      $this->saveFilter('calfilterMonth', $monthfilter);
     }
 
     // Region Filter
     if (isset($_GET['region'])) {
       $regionfilter = sanitize($_GET['region']);
-      if ($this->isLoggedIn())
-        $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterRegion', $regionfilter);
     }
-    elseif ($this->isLoggedIn() && $regionfilter = $this->userOptionModel->read($this->userLoggedIn->username, 'calfilterRegion')) {
-      // Loaded from user option
+    elseif ($regionOption = $this->readFilter('calfilterRegion')) {
+      $regionfilter = $regionOption;
     }
     else {
       $regionfilter = '1';
@@ -76,8 +73,7 @@ class CalendarViewController extends BaseController
       else {
         $viewData['regionid']   = $this->regionModel->id;
         $viewData['regionname'] = $this->regionModel->name;
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterRegion', $regionfilter);
+        $this->saveFilter('calfilterRegion', $regionfilter);
       }
     }
 
@@ -88,17 +84,15 @@ class CalendarViewController extends BaseController
 
     // Users and Filters
     $users       = $this->userModel->getAllButHidden();
-    $groupOption = $this->isLoggedIn() ? $this->userOptionModel->read($this->userLoggedIn->username, 'calfilterGroup') : false;
-    $absOption   = $this->isLoggedIn() ? $this->userOptionModel->read($this->userLoggedIn->username, 'calfilterAbs') : false;
+    $groupOption = $this->readFilter('calfilterGroup');
+    $absOption   = $this->readFilter('calfilterAbs');
     $groupfilter = $_GET['group'] ?? ($groupOption ?: ($this->allConfig['defgroupfilter'] ?: 'all'));
     $absfilter   = $_GET['abs'] ?? ($absOption ?: 'all');
 
-    if ($this->isLoggedIn()) {
-      if (isset($_GET['group']))
-        $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterGroup', $groupfilter);
-      if (isset($_GET['abs']))
-        $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterAbs', $absfilter);
-    }
+    if (isset($_GET['group']))
+      $this->saveFilter('calfilterGroup', (string) $groupfilter);
+    if (isset($_GET['abs']))
+      $this->saveFilter('calfilterAbs', (string) $absfilter);
 
     $viewData['groupid'] = $groupfilter;
     $viewData['absid']   = $absfilter;
@@ -126,14 +120,13 @@ class CalendarViewController extends BaseController
     $viewData['absence']   = ($absfilter == "all") ? $this->LANG['all'] : $this->absenceModel->getName((string) $absfilter);
 
     $viewData['search'] = '';
-    if ($this->isLoggedIn() && $searchfilter = $this->userOptionModel->read($this->userLoggedIn->username, 'calfilterSearch')) {
+    if ($searchfilter = $this->readFilter('calfilterSearch')) {
       $viewData['search'] = $searchfilter;
       $users              = $this->userModel->getAllLike($searchfilter);
     }
 
     if (isset($_GET['search']) && $_GET['search'] == "reset") {
-      if ($this->isLoggedIn())
-        $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterSearch');
+      $this->deleteFilter('calfilterSearch');
       header("Location: index.php?action=calendarview");
       die();
     }
@@ -214,26 +207,22 @@ class CalendarViewController extends BaseController
       }
 
       if (isset($_POST['btn_month'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterMonth', $_POST['txt_year'] . $_POST['sel_month']);
+        $this->saveFilter('calfilterMonth', $_POST['txt_year'] . $_POST['sel_month']);
         header("Location: index.php?action=calendarview&month=" . $_POST['txt_year'] . $_POST['sel_month'] . "&region=" . $regionfilter . "&group=" . $groupfilter . "&abs=" . $absfilter . "&viewmode=" . $viewmode);
         die();
       }
       elseif (isset($_POST['btn_region'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterRegion', $_POST['sel_region']);
+        $this->saveFilter('calfilterRegion', $_POST['sel_region']);
         header("Location: index.php?action=calendarview&month=" . $monthfilter . "&region=" . $_POST['sel_region'] . "&group=" . $groupfilter . "&abs=" . $absfilter . "&viewmode=" . $viewmode);
         die();
       }
       elseif (isset($_POST['btn_group'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterGroup', $_POST['sel_group']);
+        $this->saveFilter('calfilterGroup', $_POST['sel_group']);
         header("Location: index.php?action=calendarview&month=" . $monthfilter . "&region=" . $regionfilter . "&group=" . $_POST['sel_group'] . "&abs=" . $absfilter . "&viewmode=" . $viewmode);
         die();
       }
       elseif (isset($_POST['btn_abssearch'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterAbs', $_POST['sel_absence']);
+        $this->saveFilter('calfilterAbs', $_POST['sel_absence']);
         header("Location: index.php?action=calendarview&month=" . $monthfilter . "&region=" . $regionfilter . "&group=" . $groupfilter . "&abs=" . $_POST['sel_absence'] . "&viewmode=" . $viewmode);
         die();
       }
@@ -249,25 +238,18 @@ class CalendarViewController extends BaseController
         die();
       }
       elseif (isset($_POST['btn_search'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->save($this->userLoggedIn->username, 'calfilterSearch', $_POST['txt_search']);
+        $this->saveFilter('calfilterSearch', $_POST['txt_search']);
         $viewData['search'] = $_POST['txt_search'];
         $users              = $this->userModel->getAllLike($_POST['txt_search']);
       }
       elseif (isset($_POST['btn_search_clear'])) {
-        if ($this->isLoggedIn())
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterSearch');
+        $this->deleteFilter('calfilterSearch');
         header("Location: index.php?action=calendarview&month=" . $monthfilter . "&region=" . $regionfilter . "&group=" . $groupfilter . "&abs=" . $absfilter . "&viewmode=" . $viewmode);
         die();
       }
       elseif (isset($_POST['btn_reset'])) {
-        if ($this->isLoggedIn()) {
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilter');
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterMonth');
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterRegion');
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterGroup');
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterAbs');
-          $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, 'calfilterSearch');
+        foreach (['calfilter', 'calfilterMonth', 'calfilterRegion', 'calfilterGroup', 'calfilterAbs', 'calfilterSearch'] as $filterOption) {
+          $this->deleteFilter($filterOption);
         }
         header("Location: index.php?action=calendarview");
         die();
@@ -497,5 +479,60 @@ class CalendarViewController extends BaseController
     }
 
     $this->render('calendarview', $viewData);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Reads a calendar filter value.
+   *
+   * Logged-in users keep their filters as user options. Anonymous visitors
+   * keep them in the PHP session so they survive navigation (e.g. to the
+   * calendar editor and back via "Show Calendar").
+   *
+   * @param string $option Filter option name (e.g. 'calfilterGroup')
+   *
+   * @return string|false Filter value or false if not set
+   */
+  private function readFilter(string $option): string|false {
+    if ($this->isLoggedIn()) {
+      return $this->userOptionModel->read($this->userLoggedIn->username, $option);
+    }
+    $value = $_SESSION['calfilters'][$option] ?? '';
+    return ($value !== '') ? (string) $value : false;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Saves a calendar filter value (user option or session, see readFilter()).
+   *
+   * @param string $option Filter option name
+   * @param string $value  Filter value
+   *
+   * @return void
+   */
+  private function saveFilter(string $option, string $value): void {
+    if ($this->isLoggedIn()) {
+      $this->userOptionModel->save($this->userLoggedIn->username, $option, $value);
+    }
+    elseif (session_status() === PHP_SESSION_ACTIVE) {
+      $_SESSION['calfilters'][$option] = $value;
+    }
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Deletes a calendar filter value (user option or session, see readFilter()).
+   *
+   * @param string $option Filter option name
+   *
+   * @return void
+   */
+  private function deleteFilter(string $option): void {
+    if ($this->isLoggedIn()) {
+      $this->userOptionModel->deleteUserOption($this->userLoggedIn->username, $option);
+    }
+    else {
+      unset($_SESSION['calfilters'][$option]);
+    }
   }
 }

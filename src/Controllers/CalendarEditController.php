@@ -355,6 +355,18 @@ class CalendarEditController extends BaseController
             $alertData['text'] .= '<br><br><strong>' . $this->LANG['log_email_error'] . '</strong><br>' . $mailError;
           }
           $alertData['help']    = (empty($mailError)) ? $alertHelp : $this->LANG['contact_administrator'];
+
+          //
+          // Post/Redirect/Get: hand the result alert over via the session and
+          // reload the page with GET. This keeps the browser history free of
+          // POST entries, so the browser's Back button does not ask to resubmit
+          // the form (and cannot save the absences a second time).
+          //
+          if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['caledit_alert'] = $alertData;
+            header("Location: index.php?action=calendaredit&month=" . $viewData['year'] . $viewData['month'] . "&region=" . $region . "&user=" . $caluser);
+            die();
+          }
         }
       }
       elseif (isset($_POST['btn_region'])) {
@@ -371,6 +383,13 @@ class CalendarEditController extends BaseController
         die();
       }
     }
+
+    // Alert handed over from a save request (Post/Redirect/Get, see above)
+    if (!$showAlert && isset($_SESSION['caledit_alert']) && is_array($_SESSION['caledit_alert'])) {
+      $alertData = $_SESSION['caledit_alert'];
+      $showAlert = true;
+    }
+    unset($_SESSION['caledit_alert']);
 
     if ($showAlert) {
       $viewData['alertData'] = $alertData;

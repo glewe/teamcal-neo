@@ -1,5 +1,38 @@
 # TeamCal Neo Upgrade Information
 
+## [6.0.1] -> [6.0.2]
+
+> **Security improvement.** This version adds `.htaccess` files that stop Apache from
+> serving files outside `public/`, most importantly the `.env` file with your database
+> password. Updating is recommended for every installation on Apache.
+
+1. Backup your current files and database!
+2. Keep a copy of your `.env` file.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+4. Download the new release and unzip all files into the same directory.
+   **Make sure the `.htaccess` files are uploaded too.** Many FTP clients hide files
+   starting with a dot. Besides the one in the root directory, the folders `cache`,
+   `config`, `doc`, `resources`, `sql`, `src`, `temp`, `vendor` and `views` each have one.
+5. Delete `installation.php` from the root directory.
+6. Check that the protection works: open `https://your-domain.com/tcneo/.env` in your
+   browser. You should get "403 Forbidden", not the file content.
+
+> **Apache:** the rules need `AllowOverride All` (or at least `AuthConfig FileInfo Options`)
+> for the TeamCal Neo directory. **nginx and other servers** ignore `.htaccess` files; deny
+> access to everything except `index.php` and `public/` in the server configuration instead.
+
+> **No database changes** — no SQL upgrade script needs to be run.
+
+## [6.0.0] -> [6.0.1]
+
+1. Backup your current files and database!
+2. Keep a copy of your `.env` file.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+4. Download the new release and unzip all files into the same directory.
+5. Delete `installation.php` from the root directory.
+
+> **No database changes** — no SQL upgrade script needs to be run.
+
 ## [5.3.7] -> [6.0.0]
 
 > **!! Major release with breaking changes. !!**

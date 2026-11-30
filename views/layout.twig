@@ -64,6 +64,10 @@
 
     <!-- jQuery -->
     <script src="public/js/jquery/jquery-{{ constant('JQUERY_VER') }}.min.js"></script>
+    <script>
+      // jQuery 4 removed $.now(), which Summernote 0.9.1 still calls
+      if (typeof jQuery.now !== 'function') { jQuery.now = Date.now; }
+    </script>
     <script src="public/js/jquery/ui/{{ constant('JQUERY_UI_VER') }}/jquery-ui.min.js"></script>
     <link rel="stylesheet" href="public/js/jquery/ui/{{ constant('JQUERY_UI_VER') }}/themes/{{ htmlData.jQueryTheme }}/jquery-ui.min.css?v={{ random() }}">
 

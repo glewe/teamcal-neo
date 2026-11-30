@@ -1,0 +1,2 @@
+# Not meant to be served. See the .htaccess in the application root.
+Require all denied
