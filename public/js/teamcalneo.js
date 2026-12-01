@@ -23,7 +23,9 @@
  * @param {string} where - The DOM element ID where the output will be displayed.
  */
 function ajaxCheckDB(server, user, pass, db, prefix, where, port = '', socket = '') {
-  var url = "src/Helpers/ajax_checkdb.php?server=" + server + "&user=" + user + "&pass=" + pass + "&db=" + db + "&prefix=" + prefix + "&port=" + port + "&socket=" + socket;
+  // The check is handled by installation.php itself (src/ is not web-accessible).
+  // Parameters go in the POST body so the password never ends up in a URL or access log.
+  var body = new URLSearchParams({ server: server, user: user, pass: pass, db: db, prefix: prefix, port: port, socket: socket }).toString();
   xmlHttp = getXMLHttpRequest(where);
   if (xmlHttp === false) {
     alert("No Ajax possible!");
@@ -36,8 +38,9 @@ function ajaxCheckDB(server, user, pass, db, prefix, where, port = '', socket = 
     stateChanged(xmlHttp);
   };
   xmlHttp.onreadystatechange = xmlHttp.callback;
-  xmlHttp.open("POST", url, true);
-  xmlHttp.send(null);
+  xmlHttp.open("POST", "installation.php?action=checkdb", true);
+  xmlHttp.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+  xmlHttp.send(body);
 }
 
 

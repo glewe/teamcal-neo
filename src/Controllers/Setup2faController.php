@@ -45,7 +45,7 @@ class Setup2faController extends BaseController
     $missingData = false;
     $profile     = '';
     if (isset($_GET['profile'])) {
-      $profile = sanitize($_GET['profile']);
+      $profile = sanitizeParam($_GET['profile']);
       if (!$UP->findByName($profile)) {
         $missingData = true;
       }
@@ -76,7 +76,7 @@ class Setup2faController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -91,10 +91,18 @@ class Setup2faController extends BaseController
           $secret = $_POST['hidden_s'];
           $totp   = $_POST['txt_totp'];
           if ($tfa->verifyCode($secret, $totp)) {
-            $ivLen      = openssl_cipher_iv_length('AES-256-CBC');
+            $ivLen = openssl_cipher_iv_length('AES-256-CBC');
+            if ($ivLen === false || $ivLen < 1) {
+              $this->renderAlert('danger', $this->LANG['alert_danger_title'], $this->LANG['alert_input'], $this->LANG['setup2fa_alert_input'], $this->LANG['setup2fa_alert_input_help']);
+              return;
+            }
             $iv         = random_bytes($ivLen);
             $key        = hash('sha256', APP_LIC_KEY, true);
             $ciphertext = openssl_encrypt($secret, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+            if ($ciphertext === false) {
+              $this->renderAlert('danger', $this->LANG['alert_danger_title'], $this->LANG['alert_input'], $this->LANG['setup2fa_alert_input'], $this->LANG['setup2fa_alert_input_help']);
+              return;
+            }
             $this->userOptionModel->save($profile, 'secret', 'v2:' . base64_encode($iv . $ciphertext));
             $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_updated", $UP->username);
             $this->loginModel->logout();

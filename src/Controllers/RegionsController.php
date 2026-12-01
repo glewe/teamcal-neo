@@ -69,7 +69,7 @@ class RegionsController extends BaseController
         }
       }
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -152,7 +152,11 @@ class RegionsController extends BaseController
           $viewData['icalRegionName'] = $this->regionModel->getNameById($viewData['icalRegionID']);
 
           $iCalEvents = [];
-          preg_match_all("#(?sU)BEGIN:VEVENT.*END:VEVENT#", file_get_contents($fileIcal), $events);
+          $icalContent = file_get_contents($fileIcal);
+          if ($icalContent === false) {
+            throw new \RuntimeException('Cannot read the uploaded iCal file');
+          }
+          preg_match_all("#(?sU)BEGIN:VEVENT.*END:VEVENT#", $icalContent, $events);
 
           foreach ($events[0] as $event) {
             preg_match("#(?sU)DTSTART;.*DATE:(\\d{8})#", $event, $start);
@@ -161,10 +165,13 @@ class RegionsController extends BaseController
               continue;
 
             $startTs = mktime(0, 0, 0, (int) substr($start[1], 4, 2), (int) substr($start[1], 6, 2), (int) substr($start[1], 0, 4));
+            if ($startTs === false) {
+              continue;
+            }
 
             if (isset($end[1])) {
               $endTs = mktime(0, 0, 0, (int) substr($end[1], 4, 2), (int) substr($end[1], 6, 2), (int) substr($end[1], 0, 4));
-              $endTs = $endTs - 86400;
+              $endTs = $endTs === false ? $startTs : $endTs - 86400;
             }
             else {
               $endTs = $startTs;
@@ -252,11 +259,13 @@ class RegionsController extends BaseController
     }
 
     $viewData['regions'] = $this->regionModel->getAll();
+    $viewData['regionList'] = [];
     foreach ($viewData['regions'] as $region) {
       $viewData['regionList'][] = ['val' => $region['id'], 'name' => $region['name'], 'selected' => false];
     }
 
     $holidays = $this->holidayModel->getAll();
+    $viewData['holidayList'] = [];
     foreach ($holidays as $holiday) {
       $viewData['holidayList'][] = ['val' => $holiday['id'], 'name' => $holiday['name'], 'selected' => false];
     }

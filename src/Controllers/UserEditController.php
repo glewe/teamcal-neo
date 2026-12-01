@@ -30,7 +30,7 @@ class UserEditController extends BaseController
     $UP      = new UserModel($this->dbModel->db, $this->CONF);
     $profile = '';
     if (isset($_GET['profile'])) {
-      $profile = sanitize($_GET['profile']);
+      $profile = sanitizeParam($_GET['profile']);
       if (!$UP->findByName($profile)) {
         $this->renderAlert('danger', $this->LANG['alert_danger_title'], $this->LANG['alert_no_data_subject'], $this->LANG['alert_no_data_text'], $this->LANG['alert_no_data_help']);
         return;
@@ -75,7 +75,7 @@ class UserEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -483,9 +483,11 @@ class UserEditController extends BaseController
       }
     }
 
+    $passwordChanged = false;
     if (isset($_POST['txt_password']) && strlen($_POST['txt_password']) && isset($_POST['txt_password2']) && strlen($_POST['txt_password2']) && $_POST['txt_password'] == $_POST['txt_password2']) {
       $UP->password       = password_hash(trim($_POST['txt_password']), PASSWORD_DEFAULT);
       $UP->last_pw_change = date("YmdHis");
+      $passwordChanged    = true;
     }
 
     if (isAllowed("usergroups") && isAllowed("groupmemberships")) {
@@ -569,6 +571,12 @@ class UserEditController extends BaseController
       $this->userOptionModel->deleteUserOption($profile, 'secret');
     }
     $UP->update($profile);
+
+    // The login cookie is signed with the password hash (LoginModel): users who
+    // change their own password get a new cookie instead of being logged out.
+    if ($passwordChanged && $profile === $this->userLoggedIn->username) {
+      $this->loginModel->loginByUsername($profile);
+    }
 
     $mailError = '';
     if ($this->allConfig['emailNotifications']) {
@@ -700,7 +708,10 @@ class UserEditController extends BaseController
    * @return void
    */
   private function handleReset(string $profile, \App\Models\UserModel $UP): void {
-    $this->avatarModel->delete($profile, $this->userOptionModel->read($profile, 'avatar'));
+    $avatar = $this->userOptionModel->read($profile, 'avatar');
+    if ($avatar !== false) {
+      $this->avatarModel->delete($profile, $avatar);
+    }
     $this->userOptionModel->save($profile, 'avatar', 'default_' . $this->userOptionModel->read($profile, 'gender') . '.png');
     $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_updated", $UP->username);
     header("Location: " . $_SERVER['PHP_SELF'] . "?action=useredit&profile=" . $profile);

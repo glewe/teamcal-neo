@@ -36,7 +36,7 @@ class CalendarViewController extends BaseController
 
     // Month Filter
     if (isset($_GET['month'])) {
-      $monthfilter = sanitize($_GET['month']);
+      $monthfilter = sanitizeParam($_GET['month']);
     }
     elseif ($monthOption = $this->readFilter('calfilterMonth')) {
       $monthfilter = $monthOption;
@@ -57,7 +57,7 @@ class CalendarViewController extends BaseController
 
     // Region Filter
     if (isset($_GET['region'])) {
-      $regionfilter = sanitize($_GET['region']);
+      $regionfilter = sanitizeParam($_GET['region']);
     }
     elseif ($regionOption = $this->readFilter('calfilterRegion')) {
       $regionfilter = $regionOption;
@@ -97,23 +97,8 @@ class CalendarViewController extends BaseController
     $viewData['groupid'] = $groupfilter;
     $viewData['absid']   = $absfilter;
 
-    if ($groupfilter !== 'all' || $absfilter !== 'all') {
-      $filteredUsers = [];
-      foreach ($users as $usr) {
-        $include = true;
-        if ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') {
-          $include = $this->userGroupModel->isMemberOrGuestOfGroup($usr['username'], (string) $groupfilter);
-          if (!$include)
-            continue;
-        }
-        if ($absfilter !== 'all') {
-          $include = $this->absenceDayModel->hasAbsence($usr['username'], date('Y'), date('m'), (int) $absfilter);
-        }
-        if ($include)
-          $filteredUsers[] = $usr;
-      }
-      $users = $filteredUsers;
-    }
+    $this->calendarMonthBuilderService->preloadUsers($users, $viewData['year']);
+    $users = $this->filterUsers($users, (string) $groupfilter, (string) $absfilter);
 
     $viewData['group']     = ($groupfilter == "all") ? $this->LANG['all'] : $this->groupModel->getNameById($groupfilter);
     $viewData['absfilter'] = ($absfilter !== "all");
@@ -174,14 +159,14 @@ class CalendarViewController extends BaseController
       $viewmode = $this->userOptionModel->read($this->userLoggedIn->username, 'calViewMode');
     }
     if (isset($_GET['viewmode'])) {
-      $viewmode = sanitize($_GET['viewmode']);
+      $viewmode = sanitizeParam($_GET['viewmode']);
     }
 
     $viewData['months'] = [];
 
     // Handle POST
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -358,12 +343,11 @@ class CalendarViewController extends BaseController
     $viewData['allGroups']  = $this->groupModel->getAll();
     $viewData['holidays']   = $this->holidayModel->getAllCustom();
     $viewData['groups']     = ($groupfilter == 'all' || $groupfilter == 'allbygroup') ? $this->groupModel->getAll() : $this->groupModel->getRowById($groupfilter);
-    if ($groupfilter == 'allbygroup') {
-      $viewData['defgroupfilter'] = 'allbygroup';
-    }
+    $viewData['selectedGroup'] = ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') ? (string) $groupfilter : '';
     $viewData['dayStyles'] = [];
 
     $viewData['users'] = [];
+    $this->calendarMonthBuilderService->preloadUsers($users, $viewData['year']); // the search may have replaced the list
     foreach ($users as $usr) {
       $allowed = false;
       if ($usr['username'] == $this->userLoggedIn->username) {
@@ -386,7 +370,8 @@ class CalendarViewController extends BaseController
 
     // Config options
     $viewData['calendarFontSize']         = $this->allConfig['calendarFontSize'];
-    $viewData['defgroupfilter']           = $this->allConfig['defgroupfilter'];
+    // A group filter of "All (by group)" groups the rows even when the default filter is "All"
+    $viewData['defgroupfilter']           = ($groupfilter == 'allbygroup') ? 'allbygroup' : $this->allConfig['defgroupfilter'];
     $viewData['firstDayOfWeek']           = $this->allConfig["firstDayOfWeek"];
     $viewData['hideManagers']             = $this->allConfig['hideManagers'];
     $viewData['includeSummary']           = $this->allConfig['includeSummary'];
@@ -420,6 +405,8 @@ class CalendarViewController extends BaseController
     //
     // Prepare data for User Rows
     //
+    // Again after the writes above (e.g. a first-time width option), which clear the request cache
+    $this->calendarMonthBuilderService->preloadUsers($viewData['users'], $viewData['year']);
     $trustedRoles         = explode(',', $this->allConfig['trustedRoles']);
     $viewData['userRows'] = [];
     $countedUsersPerMonth = [];
@@ -437,6 +424,7 @@ class CalendarViewController extends BaseController
           'color' => $this->roleModel->getColorById($this->userModel->getRole($username))
         ] : null,
         'groups'      => array_merge(array_keys($this->userGroupModel->getAllforUser2($username)), $this->userGroupModel->getGuestships($username)),
+        'hiddenIn'    => ((string) $this->allConfig['hideManagers'] === '1') ? $this->userGroupModel->getHiddenManagerGroups($username) : [],
         'monitorAbs'  => null,
         'months'      => []
       ];
@@ -479,6 +467,27 @@ class CalendarViewController extends BaseController
     }
 
     $this->render('calendarview', $viewData);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Applies the group and absence filters to the user list.
+   *
+   * The absence filter checks the current month, not the month shown
+   * (behaviour of 6.0, kept for now).
+   *
+   * @param array<int, array<string, mixed>> $users
+   *
+   * @return array<int, array<string, mixed>>
+   */
+  private function filterUsers(array $users, string $groupfilter, string $absfilter): array {
+    if ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') {
+      $users = array_values(array_filter($users, fn(array $usr) => $this->userGroupModel->isMemberOrGuestOfGroup((string) $usr['username'], $groupfilter)));
+    }
+    if ($absfilter !== 'all') {
+      $users = $this->calendarMonthBuilderService->filterUsersWithAbsence($users, (int) $absfilter, date('Y'), date('m'));
+    }
+    return $users;
   }
 
   //---------------------------------------------------------------------------

@@ -55,8 +55,8 @@ class MontheditController extends BaseController
     $region      = '';
 
     if (isset($_GET['month']) && isset($_GET['region'])) {
-      $yyyymm            = sanitize($_GET['month']);
-      $region            = sanitize($_GET['region']);
+      $yyyymm            = sanitizeParam($_GET['month']);
+      $region            = sanitizeParam($_GET['region']);
       $viewData['year']  = substr($yyyymm, 0, 4);
       $viewData['month'] = substr($yyyymm, 4, 2);
 
@@ -97,7 +97,7 @@ class MontheditController extends BaseController
 
     // Process Form
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -106,7 +106,7 @@ class MontheditController extends BaseController
         for ($i = 1; $i <= $viewData['dateInfo']['daysInMonth']; $i++) {
           $key = 'opt_hol_' . $i;
           if (isset($_POST[$key]) && ctype_digit((string) $_POST[$key])) {
-            $this->calendarDayModel->setHoliday($viewData['year'], $viewData['month'], (string) $i, $viewData['regionid'], $_POST[$key]);
+            $this->calendarDayModel->setHoliday($viewData['year'], $viewData['month'], (string) $i, $viewData['regionid'], (int) $_POST[$key]);
           }
         }
 

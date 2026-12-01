@@ -127,9 +127,26 @@ class LoginModel
    *
    * @return string Cookie value in the form base64(payload).hmac
    */
-  private function signedCookieValue(string $username, int $expires): string {
+  private function signedCookieValue(string $username, int $expires, string $passwordHash): string {
     $payload = base64_encode($username . '|' . $expires);
-    return $payload . '.' . hash_hmac('sha256', $payload, $this->getCookieSecret());
+    return $payload . '.' . $this->cookieSignature($payload, $passwordHash);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Signature of a login cookie payload.
+   *
+   * Besides the per-installation secret, the signature covers the user's
+   * current password hash: changing or resetting the password invalidates
+   * every login cookie issued before (e.g. a stolen one), and so does the
+   * logout of a session whose cookie was copied - as soon as the password
+   * changes.
+   *
+   * @param string $payload      base64(username|expiry)
+   * @param string $passwordHash The user's stored password hash
+   */
+  private function cookieSignature(string $payload, string $passwordHash): string {
+    return hash_hmac('sha256', $payload . '|' . hash('sha256', $passwordHash), $this->getCookieSecret());
   }
 
   //---------------------------------------------------------------------------
@@ -141,11 +158,30 @@ class LoginModel
    * @return void
    */
   private function issueCookie(string $username): void {
-    global $configModel;
+    global $configModel, $userModel;
 
-    $expires = time() + intval($configModel->read("cookieLifetime"));
-    setcookie($this->cookie_name, '', time() - 3600, '', $this->hostName, $this->isSecure, true);
-    setcookie($this->cookie_name, $this->signedCookieValue($username, $expires), $expires, '', $this->hostName, $this->isSecure, true);
+    $expires  = time() + intval($configModel->read("cookieLifetime"));
+    $password = $userModel->findByName($username) ? $userModel->password : '';
+    // A new session id at login: an id planted before cannot be reused (the session data, e.g. the CSRF token, is kept)
+    if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+      session_regenerate_id(true);
+    }
+    setcookie($this->cookie_name, '', $this->cookieOptions(time() - 3600));
+    setcookie($this->cookie_name, $this->signedCookieValue($username, $expires, $password), $this->cookieOptions($expires));
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Options of the login cookie: HttpOnly, Secure on HTTPS and SameSite=Lax
+   * (Lax, not Strict: the OIDC login returns from the identity provider by a
+   * cross-site redirect).
+   *
+   * @param int $expires Unix timestamp
+   *
+   * @return array{expires: int, path: string, domain: string, secure: bool, httponly: bool, samesite: 'Lax'}
+   */
+  private function cookieOptions(int $expires): array {
+    return ['expires' => $expires, 'path' => '', 'domain' => $this->hostName, 'secure' => $this->isSecure, 'httponly' => true, 'samesite' => 'Lax'];
   }
 
   //---------------------------------------------------------------------------
@@ -175,13 +211,6 @@ class LoginModel
     $payload = substr($raw, 0, $dot);
     $sig     = substr($raw, $dot + 1);
 
-    //
-    // Timing safe comparison against the expected signature.
-    //
-    if (!hash_equals(hash_hmac('sha256', $payload, $this->getCookieSecret()), $sig)) {
-      return false;
-    }
-
     $decoded = base64_decode($payload, true);
     if ($decoded === false || !str_contains($decoded, '|')) {
       return false;
@@ -193,6 +222,21 @@ class LoginModel
     }
 
     if (!$userModel->findByName($username)) {
+      return false;
+    }
+
+    //
+    // Timing safe comparison against the expected signature, which covers the
+    // user's current password hash (see cookieSignature()).
+    //
+    if (!hash_equals($this->cookieSignature($payload, $userModel->password), $sig)) {
+      return false;
+    }
+
+    //
+    // A locked account loses its existing logins too, not only new ones.
+    //
+    if ($userModel->locked) {
       return false;
     }
 
@@ -529,6 +573,6 @@ class LoginModel
    * Clears the login cookie.
    */
   public function logout(): void {
-    setcookie($this->cookie_name, '', time() - 3600, '', $this->hostName, $this->isSecure, true);
+    setcookie($this->cookie_name, '', $this->cookieOptions(time() - 3600));
   }
 }

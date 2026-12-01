@@ -51,10 +51,10 @@
     <link rel="stylesheet" href="public/themes/bootstrap/{{ constant('BOOTSTRAP_VER')}}/css/bootstrap.min.css">
 
     {% if configModel.read('font') and configModel.read('font') != 'default' %}
-      <link rel="stylesheet" href="public/css/font-{{ configModel.read('font') }}.min.css">
+      <link rel="stylesheet" href="public/css/font-{{ configModel.read('font') }}.min.css?v={{ constant('APP_VER') }}">
     {% endif %}
     <link
-    rel="stylesheet" href="public/css/font-robotomono.min.css">
+    rel="stylesheet" href="public/css/font-robotomono.min.css?v={{ constant('APP_VER') }}">
 
     <!-- Bootstrap Icons -->
     <link rel="stylesheet" href="public/addons/bootstrap-icons-{{ constant('BOOTSTRAP_ICONS_VER') }}/bootstrap-icons.min.css">
@@ -69,18 +69,18 @@
       if (typeof jQuery.now !== 'function') { jQuery.now = Date.now; }
     </script>
     <script src="public/js/jquery/ui/{{ constant('JQUERY_UI_VER') }}/jquery-ui.min.js"></script>
-    <link rel="stylesheet" href="public/js/jquery/ui/{{ constant('JQUERY_UI_VER') }}/themes/{{ htmlData.jQueryTheme }}/jquery-ui.min.css?v={{ random() }}">
+    <link rel="stylesheet" href="public/js/jquery/ui/{{ constant('JQUERY_UI_VER') }}/themes/{{ htmlData.jQueryTheme }}/jquery-ui.min.css">
 
     <!-- TeamCalNeo CSS -->
     <link
-    rel="stylesheet" href="public/css/teamcalneo.min.css">
+    rel="stylesheet" href="public/css/teamcalneo.min.css?v={{ constant('APP_VER') }}">
 
     <!-- Coloris picker -->
     <link rel="stylesheet" href="public/addons/coloris/{{ constant('COLORIS_VER') }}/dist/coloris.min.css">
     <script src="public/addons/coloris/{{ constant('COLORIS_VER') }}/dist/coloris.min.js"></script>
 
     <!-- Bootstrap Color Mode Switcher -->
-    <script src="public/js/color-modes.min.js"></script>
+    <script src="public/js/color-modes.min.js?v={{ constant('APP_VER') }}"></script>
 
     <!-- Datatables -->
     <link
@@ -248,7 +248,7 @@
     <script src="public/addons/datatables/{{ constant('DATATABLES_VER') }}/datatables.min.js"></script>
 
     <!-- TeamCal Neo Width Mode Switcher -->
-    <script src="public/js/width-modes.min.js"></script>
+    <script src="public/js/width-modes.min.js?v={{ constant('APP_VER') }}"></script>
 
     <script>
       $(document).ready(function () {

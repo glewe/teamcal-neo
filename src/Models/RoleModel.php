@@ -19,12 +19,14 @@ use PDO;
  */
 class RoleModel
 {
+  use CachedRows;
+
   public string $id          = '';
   public string $name        = '';
   public string $description = '';
   public string $color       = '';
 
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -142,10 +144,8 @@ class RoleModel
    * @return bool Query result
    */
   public function getById(string|int $id): bool {
-    $query = $this->db->prepare("SELECT * FROM {$this->table} WHERE id = :id");
-    $query->bindParam(':id', $id, PDO::PARAM_STR);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       $this->id          = (string) $row['id'];
       $this->name        = (string) $row['name'];
       $this->description = (string) $row['description'];
@@ -186,10 +186,8 @@ class RoleModel
    * @return string Color
    */
   public function getColorById(string|int $id): string {
-    $query = $this->db->prepare("SELECT color FROM {$this->table} WHERE id = :id");
-    $query->bindParam(':id', $id, PDO::PARAM_STR);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       return (string) $row['color'];
     }
     return "default";
@@ -222,10 +220,8 @@ class RoleModel
    * @return string|false Role name
    */
   public function getNameById(string|int $id): string|false {
-    $query = $this->db->prepare("SELECT name FROM {$this->table} WHERE id = :id");
-    $query->bindParam(':id', $id, PDO::PARAM_STR);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       return (string) $row['name'];
     }
     return false;

@@ -19,6 +19,8 @@ use PDO;
  */
 class AbsenceModel
 {
+  use CachedRows;
+
   public int       $id                = 0;
   public string    $name              = '';
   public string    $symbol            = '';
@@ -40,7 +42,7 @@ class AbsenceModel
   public int       $confidential      = 0;
   public int       $takeover          = 0;
 
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -179,10 +181,9 @@ class AbsenceModel
   public function get(string|int $id = ''): bool {
     $result = false;
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $result = true;
+      $row    = $this->cachedRow($id);
+      if ($row !== null) {
         $this->id                = (int) $row['id'];
         $this->name              = (string) $row['name'];
         $this->symbol            = (string) $row['symbol'];
@@ -226,20 +227,30 @@ class AbsenceModel
    *
    * @param string|int $id ID to search for
    *
-   * @return array<int, array<string, mixed>>|bool Array with records
+   * @return array<int, array<string, mixed>> Array with records (empty if there are none)
    */
-  public function getAllSub(string|int $id): array|bool {
+  public function getAllSub(string|int $id): array {
+    if ($this->db instanceof \App\Core\AppPdo) {
+      // Called per user and monitored absence type in the calendar: once per request is enough
+      return $this->db->cache->remember('abssub:' . $this->table . ':' . $id, fn() => $this->querySub($id));
+    }
+    return $this->querySub($id);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * @return array<int, array<string, mixed>>
+   */
+  private function querySub(string|int $id): array {
     $records = array();
     $query   = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE counts_as = :val1 ORDER BY name');
     $query->bindParam('val1', $id);
-    $result = $query->execute();
-    if ($result) {
+    if ($query->execute()) {
       while ($row = $query->fetch()) {
         $records[] = $row;
       }
-      return $records;
     }
-    return false;
+    return $records;
   }
 
   //---------------------------------------------------------------------------
@@ -248,9 +259,9 @@ class AbsenceModel
    *
    * @param string|int $id ID to skip
    *
-   * @return array<int, array<string, mixed>>|bool Array with records
+   * @return array<int, array<string, mixed>> Array with records
    */
-  public function getAllPrimaryBut(string|int $id): array|bool {
+  public function getAllPrimaryBut(string|int $id): array {
     $records = array();
     $query   = $this->db->prepare("SELECT * FROM " . $this->table . " WHERE id != :val1 AND counts_as IS NULL ORDER BY name");
     $query->bindParam('val1', $id);
@@ -258,11 +269,8 @@ class AbsenceModel
       while ($row = $query->fetch()) {
         $records[] = $row;
       }
-      return $records;
     }
-    else {
-      return false;
-    }
+    return $records;
   }
 
   //---------------------------------------------------------------------------
@@ -276,10 +284,8 @@ class AbsenceModel
   public function getAllowance(string|int $id = ''): string {
     $rc = '0';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT allowance FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['allowance'];
       }
     }
@@ -297,10 +303,8 @@ class AbsenceModel
   public function getAllowMonth(string|int $id = ''): string {
     $rc = '0';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT allowmonth FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['allowmonth'];
       }
     }
@@ -318,10 +322,8 @@ class AbsenceModel
   public function getAllowWeek(string|int $id = ''): string {
     $rc = '0';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT allowweek FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['allowweek'];
       }
     }
@@ -339,10 +341,8 @@ class AbsenceModel
   public function getApprovalRequired(string|int $id = ''): bool|string|int {
     $rc = false;
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT approval_required FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = $row['approval_required'];
       }
     }
@@ -360,10 +360,8 @@ class AbsenceModel
   public function getBgColor(string|int $id = ''): string {
     $rc = '';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT bgcolor FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['bgcolor'];
       }
     }
@@ -381,10 +379,8 @@ class AbsenceModel
   public function getBgTrans(string|int $id = ''): string {
     $rc = '';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT bgtrans FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['bgtrans'];
       }
     }
@@ -441,10 +437,8 @@ class AbsenceModel
   public function getColor(string|int $id = ''): string {
     $rc = '';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT color FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['color'];
       }
     }
@@ -462,10 +456,8 @@ class AbsenceModel
   public function getCountsAs(string|int $id = ''): bool|string|int {
     $rc = false;
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT counts_as FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = $row['counts_as'] !== null ? $row['counts_as'] : 0;
       }
     }
@@ -483,10 +475,8 @@ class AbsenceModel
   public function getCountsAsPresent(string|int $id = ''): bool|string|int {
     $rc = false;
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT counts_as_present FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = $row['counts_as_present'];
       }
     }
@@ -504,10 +494,8 @@ class AbsenceModel
   public function getFactor(string|int $id = ''): int|string|float {
     $rc = 1; // Default factor is 1
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT factor FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = $row['factor'];
       }
     }
@@ -525,10 +513,8 @@ class AbsenceModel
   public function getIcon(string|int $id = ''): string {
     $rc = '.';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT icon FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['icon'];
       }
     }
@@ -563,10 +549,8 @@ class AbsenceModel
   public function getName(string|int $id = ''): string {
     $rc = '';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT name FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['name'];
       }
     }
@@ -599,10 +583,8 @@ class AbsenceModel
   public function getSymbol(string|int $id = ''): string {
     $rc = '.';
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT symbol FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $rc = (string) $row['symbol'];
       }
     }
@@ -619,10 +601,8 @@ class AbsenceModel
    */
   public function isConfidential(string|int $id = ''): bool|string|int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT confidential FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         return $row['confidential'];
       }
     }
@@ -639,10 +619,8 @@ class AbsenceModel
    */
   public function isManagerOnly(string|int $id = ''): bool|string|int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT manager_only FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         return $row['manager_only'];
       }
     }
@@ -659,10 +637,8 @@ class AbsenceModel
    */
   public function isTakeover(string|int $id = ''): bool|string|int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT takeover FROM ' . $this->table . ' WHERE id = :val1');
-      $query->bindParam('val1', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         return $row['takeover'];
       }
     }

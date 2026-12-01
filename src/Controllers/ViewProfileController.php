@@ -35,7 +35,7 @@ class ViewProfileController extends BaseController
     // Check URL Parameter
     $profile = '';
     if (isset($_GET['profile'])) {
-      $profile = sanitize($_GET['profile']);
+      $profile = sanitizeParam($_GET['profile']);
       if (!$this->userModel->findByName($profile)) {
         $this->renderAlert('danger', $this->LANG['alert_danger_title'], $this->LANG['alert_no_data_subject'], $this->LANG['alert_no_data_text'], $this->LANG['alert_no_data_help']);
         return;

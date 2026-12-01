@@ -43,7 +43,7 @@ class UserImportController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -76,11 +76,11 @@ class UserImportController extends BaseController
                 continue;
               }
 
-              $CSVusername  = trim($arr[0]);
-              $CSVfirstname = trim($arr[1]);
-              $CSVlastname  = trim($arr[2]);
-              $CSVemail     = trim($arr[3]);
-              $CSVgender    = trim($arr[4]);
+              $CSVusername  = trim($arr[0] ?? '');
+              $CSVfirstname = trim($arr[1] ?? '');
+              $CSVlastname  = trim($arr[2] ?? '');
+              $CSVemail     = trim($arr[3] ?? '');
+              $CSVgender    = trim($arr[4] ?? '');
 
               if ($CSVusername == "admin") {
                 $errorCount++;
@@ -203,6 +203,8 @@ class UserImportController extends BaseController
     $viewData['upl_formats'] = 'csv';
     $groups                  = $this->groupModel->getAll();
     $roles                   = $this->roleModel->getAll();
+    $viewData['groups']      = [];
+    $viewData['roles']       = [];
 
     foreach ($groups as $group) {
       $viewData['groups'][] = ['val' => $group['id'], 'name' => $group['name'], 'selected' => false];

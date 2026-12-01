@@ -33,7 +33,7 @@ class AbsenceSummaryController extends BaseController
     $caluser     = '';
 
     if (isset($_GET['user'])) {
-      $caluser = sanitize($_GET['user']);
+      $caluser = sanitizeParam($_GET['user']);
       if ($caluser !== 'Public' && !$this->userModel->findByName($caluser)) {
         $missingData = true;
       }
@@ -64,7 +64,7 @@ class AbsenceSummaryController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }

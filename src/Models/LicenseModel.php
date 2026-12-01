@@ -6,6 +6,7 @@ namespace App\Models;
 use PDO;
 use DateTime;
 use Exception;
+use App\Core\Cache;
 
 /**
  * LicenseModel
@@ -18,14 +19,38 @@ use Exception;
  *
  * @package   TeamCal Neo
  * @since     3.0.0
+ *
+ * @phpstan-type LicenseResponse object{
+ *   result?: string,
+ *   message?: string,
+ *   status?: string,
+ *   product_ref?: string,
+ *   license_key?: string,
+ *   first_name?: string,
+ *   last_name?: string,
+ *   email?: string,
+ *   company_name?: string,
+ *   date_created?: string,
+ *   date_renewed?: string,
+ *   date_expiry?: string,
+ *   registered_domains?: array<int, object{registered_domain?: string}>
+ * }
  */
 class LicenseModel
 {
-  private ?PDO   $db             = null;
+  /** Seconds a license server answer is reused (slm_check). */
+  public const CHECK_TTL = 86400;
+
+  /** Seconds a failed check is reused, so an unreachable server does not slow down every page. */
+  public const CHECK_FAIL_TTL = 300;
+
+  private PDO    $db;
+  private ?Cache $checkCache     = null;
   private string $table          = '';
   private bool   $debugCurl      = false;
   private bool   $disableSSL     = false;
   private bool   $curlAvailable  = true;
+  /** @var LicenseResponse|null */
   public ?object $details        = null;
   public string  $lastError      = '';
 
@@ -49,7 +74,7 @@ class LicenseModel
   /**
    * Activates a license (and registers the domain the request is coming from).
    *
-   * @return object|null
+   * @return LicenseResponse|null
    */
   public function activate(): ?object {
     $parms    = [
@@ -60,23 +85,83 @@ class LicenseModel
       'item_reference'    => urlencode(APP_LIC_ITM),
     ];
     $response = $this->callAPI('GET', APP_LIC_SRV, $parms);
-    return is_string($response) ? json_decode($response) : null;
+    $this->forgetCheck();
+    $decoded = is_string($response) ? json_decode($response) : null;
+    /** @var LicenseResponse|null $decoded */
+    return is_object($decoded) ? $decoded : null;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * License server answer to slm_check for the current key, cached.
+   *
+   * The answer is cached for CHECK_TTL seconds per license key (a failed
+   * request for CHECK_FAIL_TTL seconds), so pages do not wait for the license
+   * server on every request. Activating, deactivating or saving a key clears
+   * the cached answer.
+   *
+   * @return string|false Raw response body, or false if the request failed (lastError is set)
+   */
+  private function checkResponse(): string|false {
+    $key   = $this->readKey();
+    $cache = $this->checkCache();
+    $id    = 'license_check_' . sha1(APP_LIC_SRV . '|' . $key);
+
+    $cached = $cache?->get($id);
+    if (is_array($cached) && array_key_exists('response', $cached)) {
+      $this->lastError = (string) ($cached['error'] ?? '');
+      $cachedResponse  = $cached['response'];
+      if (is_string($cachedResponse) || $cachedResponse === false) {
+        return $cachedResponse;
+      }
+    }
+
+    $parms    = [
+      'slm_action'  => 'slm_check',
+      'secret_key'  => APP_LIC_KEY,
+      'license_key' => $key,
+    ];
+    $response = $this->callAPI('GET', APP_LIC_SRV, $parms);
+    $valid    = is_string($response) && json_decode($response) !== null;
+    $cache?->set($id, ['response' => $response, 'error' => $this->lastError], $valid ? self::CHECK_TTL : self::CHECK_FAIL_TTL);
+    return $response;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Clears the cached license server answer, so the next check asks the server again.
+   */
+  public function forgetCheck(): void {
+    $this->checkCache()?->flush();
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * File cache for license server answers. Kept in its own folder, because
+   * database writes flush the general application cache.
+   */
+  private function checkCache(): ?Cache {
+    if ($this->checkCache === null && defined('WEBSITE_ROOT')) {
+      $this->checkCache = new Cache(WEBSITE_ROOT . '/cache/license');
+    }
+    return $this->checkCache;
   }
 
   //---------------------------------------------------------------------------
   /**
    * API Call.
    *
-   * @param string                     $method POST, PUT, GET, ...
-   * @param string                     $url    API host URL
-   * @param array<string, mixed>|bool $data   URL parameter: array("param" => "value") ==> index.php?param=value
+   * @param string                          $method POST, PUT, GET, ...
+   * @param non-empty-string                $url    API host URL
+   * @param array<string, mixed>|string|false $data URL parameter: array("param" => "value") ==> index.php?param=value
    *
-   * @return bool|string
+   * @return string|false Response body, or false if the request failed
    */
-  public function callAPI(string $method, string $url, $data = false): bool|string {
+  public function callAPI(string $method, string $url, $data = false): string|false {
     $this->lastError = '';
     if (defined('APP_LIC_LOCAL')) {
-      return constant('APP_LIC_LOCAL');
+      $local = constant('APP_LIC_LOCAL');
+      return is_string($local) ? $local : (string) $local;
     }
     if (!$this->curlAvailable) {
       // The PHP cURL extension is not loaded. License calls would fatal otherwise.
@@ -134,6 +219,13 @@ class LicenseModel
       echo '</pre>';
     }
 
+    if (!is_string($response)) {
+      if ($response !== false) {
+        $this->lastError = 'Unexpected cURL response type';
+      }
+      return false;
+    }
+
     return $response;
   }
 
@@ -158,12 +250,7 @@ class LicenseModel
       return;
     }
 
-    $parms       = [
-      'slm_action'  => 'slm_check',
-      'secret_key'  => APP_LIC_KEY,
-      'license_key' => $this->readKey(),
-    ];
-    $response    = $this->callAPI('GET', APP_LIC_SRV, $parms);
+    $response    = $this->checkResponse();
     $responseObj = is_string($response) ? json_decode($response) : null;
 
     if ($responseObj) {
@@ -232,7 +319,7 @@ class LicenseModel
           // callAPI() didn't set a cURL error either - defensive fallback, shouldn't normally happen.
           $this->lastError = 'Connection to the license server failed';
         }
-        elseif (!is_string($response) || trim($response) === '') {
+        elseif (trim($response) === '') {
           $this->lastError = 'License server returned an empty response';
         }
         else {
@@ -256,7 +343,7 @@ class LicenseModel
   /**
    * Deactivates a license (deregisters the domain the request is coming from).
    *
-   * @return object|null
+   * @return LicenseResponse|null
    */
   public function deactivate(): ?object {
     $parms    = [
@@ -267,7 +354,10 @@ class LicenseModel
       'item_reference'    => urlencode(APP_LIC_ITM),
     ];
     $response = $this->callAPI('GET', APP_LIC_SRV, $parms);
-    return is_string($response) ? json_decode($response) : null;
+    $this->forgetCheck();
+    $decoded = is_string($response) ? json_decode($response) : null;
+    /** @var LicenseResponse|null $decoded */
+    return is_object($decoded) ? $decoded : null;
   }
 
   //---------------------------------------------------------------------------
@@ -282,8 +372,8 @@ class LicenseModel
     }
     if (!empty($this->details->registered_domains)) {
       $serverName = $_SERVER['SERVER_NAME'] ?? 'localhost';
-      foreach ($this->details->registered_domains as $domain) {
-        if ($domain->registered_domain === $serverName) {
+      foreach ($this->details->registered_domains ?? [] as $domain) {
+        if (($domain->registered_domain ?? null) === $serverName) {
           return true;
         }
       }
@@ -316,12 +406,7 @@ class LicenseModel
    * Loads the license information from license server.
    */
   public function load(): void {
-    $parms    = [
-      'slm_action'  => 'slm_check',
-      'secret_key'  => APP_LIC_KEY,
-      'license_key' => $this->readKey(),
-    ];
-    $response = $this->callAPI('GET', APP_LIC_SRV, $parms);
+    $response = $this->checkResponse();
     if (is_string($response)) {
       $this->details = json_decode($response);
     }
@@ -334,9 +419,6 @@ class LicenseModel
    * @return string Value of the option or false if not found
    */
   public function readKey(): string {
-    if (!$this->db) {
-      return '';
-    }
     $query = $this->db->prepare("SELECT value FROM " . $this->table . " WHERE `name` = 'licKey';");
     if ($query->execute() && $row = $query->fetch()) {
       return (string) $row['value'];
@@ -353,9 +435,6 @@ class LicenseModel
    * @return bool
    */
   public function saveKey(string $value): bool {
-    if (!$this->db) {
-      return false;
-    }
     $query = $this->db->prepare("SELECT COUNT(*) FROM " . $this->table . " WHERE `name` = 'licKey'");
     if ($query->execute() && $query->fetchColumn()) {
       $query2 = $this->db->prepare("UPDATE " . $this->table . " SET value = :value WHERE name = 'licKey'");
@@ -364,6 +443,7 @@ class LicenseModel
       $query2 = $this->db->prepare("INSERT INTO " . $this->table . " (`name`, `value`) VALUES ('licKey', :value)");
     }
     $query2->bindParam(':value', $value);
+    $this->forgetCheck();
     return $query2->execute();
   }
 
@@ -371,8 +451,8 @@ class LicenseModel
   /**
    * Creates a form-group object based on input parameters.
    *
-   * @param object|null $data        License information array
-   * @param bool        $showDetails Show details
+   * @param LicenseResponse|null $data        License server answer
+   * @param bool                 $showDetails Show details
    *
    * @return string HTML
    */
@@ -401,7 +481,7 @@ class LicenseModel
       $domains = "";
       if (!empty($data->registered_domains) && is_array($data->registered_domains)) {
         foreach ($data->registered_domains as $domain) {
-          $domains .= $domain->registered_domain . ', ';
+          $domains .= ($domain->registered_domain ?? '') . ', ';
         }
         $domains = substr($domains, 0, -2);
       }
@@ -428,7 +508,7 @@ class LicenseModel
         case "active":
           $title = $LANG['lic_active'];
           $alert['type'] = 'success';
-          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords($data->status) . '</span>';
+          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords((string) ($data->status ?? '')) . '</span>';
           $alert['subject'] = $LANG['lic_active_subject'];
           $alert['text'] = '';
           $alert['help'] = '';
@@ -437,7 +517,7 @@ class LicenseModel
         case "expired":
           $title = $LANG['lic_expired'];
           $alert['type'] = 'warning';
-          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords($data->status) . '</span>';
+          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords((string) ($data->status ?? '')) . '</span>';
           $alert['subject'] = $LANG['lic_expired_subject'];
           $alert['text'] = '';
           $alert['help'] = $LANG['lic_expired_help'];
@@ -446,7 +526,7 @@ class LicenseModel
         case "blocked":
           $alert['type'] = 'warning';
           $title = $LANG['lic_blocked'];
-          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords($data->status) . '</span>';
+          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords((string) ($data->status ?? '')) . '</span>';
           $alert['subject'] = $LANG['lic_blocked_subject'];
           $alert['text'] = '';
           $alert['help'] = $LANG['lic_blocked_help'];
@@ -455,7 +535,7 @@ class LicenseModel
         case "pending":
           $alert['type'] = 'warning';
           $title = $LANG['lic_pending'];
-          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords($data->status) . '</span>';
+          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords((string) ($data->status ?? '')) . '</span>';
           $alert['subject'] = $LANG['lic_pending_subject'];
           $alert['text'] = '';
           $alert['help'] = $LANG['lic_pending_help'];
@@ -464,7 +544,7 @@ class LicenseModel
         case "unregistered":
           $title = $LANG['lic_active'];
           $alert['type'] = 'warning';
-          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords($data->status) . '</span>';
+          $alert['title'] = $title . '<span class="btn btn-' . $alert['type'] . ' btn-sm" style="margin-left:16px;">' . ucwords((string) ($data->status ?? '')) . '</span>';
           $alert['subject'] = $LANG['lic_active_unregistered_subject'];
           $alert['text'] = '';
           $alert['help'] = '';
@@ -494,7 +574,7 @@ class LicenseModel
       return "invalid";
     }
 
-    switch ($this->details->status) {
+    switch ($this->details->status ?? '') {
       case "active":
         if (!$this->domainRegistered()) {
           return 'unregistered';

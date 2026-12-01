@@ -19,7 +19,7 @@ use PDO;
  */
 class PermissionModel
 {
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -169,16 +169,34 @@ class PermissionModel
    * @return bool True or False
    */
   public function isAllowed(string $scheme, string $permission, string|int $role): bool {
-    $roleId = (int) $role;
-    $query  = $this->db->prepare("SELECT allowed FROM {$this->table} WHERE scheme = :scheme AND permission = :permission AND role_id = :role");
-    $query->bindParam('scheme', $scheme, \PDO::PARAM_STR);
-    $query->bindParam('permission', $permission, \PDO::PARAM_STR);
-    $query->bindParam('role', $roleId, \PDO::PARAM_INT);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
-      return (bool) $row['allowed'];
+    return $this->schemeMatrix($scheme)[strtolower($permission)][(int) $role] ?? false;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * All permissions of a scheme as [permission (lower case) => [role id => allowed]],
+   * read with one query and kept in the request cache on the application connection.
+   * Names are compared in lower case, like the case-insensitive database collation.
+   *
+   * @param string $scheme Name of the permission scheme
+   *
+   * @return array<string, array<int, bool>>
+   */
+  private function schemeMatrix(string $scheme): array {
+    $load = function () use ($scheme): array {
+      $query = $this->db->prepare("SELECT permission, role_id, allowed FROM {$this->table} WHERE scheme = :scheme");
+      $query->bindParam('scheme', $scheme, \PDO::PARAM_STR);
+      $query->execute();
+      $matrix = [];
+      while ($row = $query->fetch()) {
+        $matrix[strtolower((string) $row['permission'])][(int) $row['role_id']] = (bool) $row['allowed'];
+      }
+      return $matrix;
+    };
+    if (!$this->db instanceof \App\Core\AppPdo) {
+      return $load();
     }
-    return false;
+    return $this->db->cache->remember('perm:' . $this->table . ':' . strtolower($scheme), $load);
   }
 
   //---------------------------------------------------------------------------

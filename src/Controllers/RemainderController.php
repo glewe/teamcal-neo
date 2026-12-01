@@ -42,7 +42,7 @@ class RemainderController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -119,8 +119,8 @@ class RemainderController extends BaseController
     $limit = intval($this->allConfig['usersPerPage']);
     if ($limit > 0) {
       $total = count($users);
-      $pages = ceil($total / $limit);
-      $page  = min($pages, filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT, ['options' => ['default' => 1, 'min_range' => 1]]));
+      $pages = (int) ceil($total / $limit);
+      $page  = (int) min($pages, filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT, ['options' => ['default' => 1, 'min_range' => 1]]));
       if ($page < 1)
         $page = 1;
       $offset                  = ($page - 1) * $limit;

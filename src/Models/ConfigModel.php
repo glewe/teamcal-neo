@@ -34,9 +34,9 @@ class ConfigModel
   /**
    * Constructor.
    *
-   * @param array<string, string> $conf  Configuration array
-   * @param object                $db    Database object
-   * @param Cache|null            $cache Cache instance
+   * @param array<string, string>           $conf  Configuration array
+   * @param DbModel|object{db: PDO}         $db    Database wrapper (or an object carrying one)
+   * @param Cache|null                      $cache Cache instance
    */
   public function __construct(array $conf, object $db, ?Cache $cache = null) {
     $this->conf  = $conf;
@@ -80,10 +80,12 @@ class ConfigModel
    *
    * @param string $name Name of the option
    *
-   * @return string|false Value of the option or false if not found
+   * @return string Value of the option, '' if not found (both are falsy, as the
+   *                former false; no caller compares with false strictly)
    */
-  public function read(string $name): string|false {
-    return $this->conf[$name] ?? false;
+  public function read(string $name): string {
+    $value = $this->conf[$name] ?? '';
+    return is_scalar($value) ? (string) $value : '';
   }
 
   //---------------------------------------------------------------------------
@@ -106,6 +108,11 @@ class ConfigModel
    * @return bool $result Query result or false
    */
   public function save(string $name, string|int|float|bool|null $value): bool {
+    // Some pages save a value on every request (e.g. the log's end date); an
+    // unchanged value needs no write and no reload of the config cache.
+    if ($value !== null && array_key_exists($name, $this->conf) && (string) $this->conf[$name] === (string) $value) {
+      return true;
+    }
     $query = $this->db->prepare("SELECT COUNT(*) FROM " . $this->table . " WHERE `name` = :name");
     $query->bindParam(':name', $name);
     $query->execute();

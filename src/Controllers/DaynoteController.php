@@ -38,11 +38,11 @@ class DaynoteController extends BaseController
 
     $missingData = false;
     if (isset($_GET['date']) && isset($_GET['for'])) {
-      $dnDate = sanitize($_GET['date']);
-      $for    = sanitize($_GET['for']);
+      $dnDate = sanitizeParam($_GET['date']);
+      $for    = sanitizeParam($_GET['for']);
       if ($for == "all") {
         if (isset($_GET['region'])) {
-          $region = sanitize($_GET['region']);
+          $region = sanitizeParam($_GET['region']);
         }
         else {
           $missingData = true;
@@ -91,7 +91,7 @@ class DaynoteController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -184,6 +184,7 @@ class DaynoteController extends BaseController
       }
     }
 
+    $viewData['regions'] = [];
     if ($viewData['exists']) {
       foreach ($regions as $region) {
         $viewData['regions'][] = ['val' => $region['id'], 'name' => $region['name'], 'selected' => ($this->daynoteModel->get($dnDate, $for, (string) $region['id']))];

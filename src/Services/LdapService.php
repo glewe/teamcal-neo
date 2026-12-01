@@ -114,13 +114,14 @@ class LdapService
 
     if (self::boolConfigConstant('LDAP_ADS')) {
       $search = ldap_search($ds, $searchbase, "sAMAccountName=" . $safeUsername, $attr);
-      if ($search) {
+      // PHP 8 returns LDAP\Result; the array return of older ext-ldap versions is not supported.
+      if ($search && !is_array($search)) {
         $info = ldap_first_entry($ds, $search);
       }
     }
     else {
       $search = ldap_search($ds, $searchbase, "uid=" . $safeUsername, $attr);
-      if ($search) {
+      if ($search && !is_array($search)) {
         $info = ldap_first_entry($ds, $search);
       }
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use PDO;
+use App\Core\AppPdo;
 
 /**
  * UserOptionModel
@@ -81,11 +82,8 @@ class UserOptionModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -273,11 +271,7 @@ class UserOptionModel
    */
   public function hasOption(string $username, string $option): bool {
     $userId = $this->resolveUserId($username);
-    $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE `user_id` = :user_id AND `option` = :option');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':option', $option);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $userId !== null && array_key_exists($option, $this->optionsOf($userId, $this->table));
   }
 
   //---------------------------------------------------------------------------
@@ -325,16 +319,68 @@ class UserOptionModel
    * @return string|false Value of the option (or false if not found)
    */
   public function read(string $username, string $option, bool $archive = false): string|false {
-    $table  = $archive ? $this->archive_table : $this->table;
     $userId = $this->resolveUserId($username);
-    $query  = $this->db->prepare('SELECT * FROM ' . $table . ' WHERE `user_id` = :user_id AND `option` = :option');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':option', $option);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
-      return (string) $row['value'];
+    if ($userId === null) {
+      return false;
     }
-    return false;
+    $options = $this->optionsOf($userId, $archive ? $this->archive_table : $this->table);
+    return array_key_exists($option, $options) ? $options[$option] : false;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * All options of a user as [option => value], read once per request.
+   *
+   * On the application connection (AppPdo) the result is kept in the request
+   * cache, which any write clears; on a plain PDO it is read every time.
+   *
+   * @param int    $userId User id
+   * @param string $table  Options table (live or archive)
+   *
+   * @return array<string, string>
+   */
+  private function optionsOf(int $userId, string $table): array {
+    $load = function () use ($userId, $table): array {
+      $query = $this->db->prepare('SELECT `option`, `value` FROM ' . $table . ' WHERE `user_id` = :user_id');
+      $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
+      $query->execute();
+      $options = [];
+      while ($row = $query->fetch()) {
+        $options[(string) $row['option']] = (string) $row['value'];
+      }
+      return $options;
+    };
+    if (!$this->db instanceof AppPdo) {
+      return $load();
+    }
+    return $this->db->cache->remember('uopt:' . $table . ':' . $userId, $load);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Reads all options of many users with one query and keeps them in the
+   * request cache, so later read() calls for these users need no query.
+   * Does nothing on a plain PDO.
+   *
+   * @param array<int, int> $userIds User ids
+   */
+  public function preload(array $userIds): void {
+    if (!$this->db instanceof AppPdo || $userIds === []) {
+      return;
+    }
+    $userIds = array_values(array_unique(array_map('intval', $userIds)));
+    $missing = array_values(array_filter($userIds, fn(int $id) => !$this->db->cache->has('uopt:' . $this->table . ':' . $id)));
+    foreach (array_chunk($missing, 500) as $chunk) {
+      $options = array_fill_keys($chunk, []);
+      $query   = $this->db->prepare('SELECT `user_id`, `option`, `value` FROM ' . $this->table . ' WHERE `user_id` IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
+      $query->execute($chunk);
+      while ($row = $query->fetch()) {
+        $options[(int) $row['user_id']][(string) $row['option']] = (string) $row['value'];
+      }
+      foreach ($options as $id => $values) {
+        $this->db->cache->set('uopt:' . $this->table . ':' . $id, $values);
+      }
+    }
   }
 
   //---------------------------------------------------------------------------
@@ -352,24 +398,25 @@ class UserOptionModel
     if ($userId === null) {
       return false; // not a stored user (e.g. an anonymous visitor): there is nothing to attach the option to
     }
-    $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE `user_id` = :user_id AND `option` = :option');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':option', $option);
-    $result = $query->execute();
-    if ($result && $query->fetchColumn() > 0) {
+    // Pages save filters and view settings on every request, mostly unchanged.
+    // Skipping those writes saves queries and keeps the request cache, which
+    // every write clears.
+    $options = $this->optionsOf($userId, $this->table);
+    if (array_key_exists($option, $options)) {
+      if ($options[$option] === $value) {
+        return true;
+      }
       $query2 = $this->db->prepare('UPDATE ' . $this->table . ' SET `value` = :value WHERE `user_id` = :user_id AND `option` = :option');
       $query2->bindParam(':value', $value);
       $query2->bindValue(':user_id', $userId, PDO::PARAM_INT);
       $query2->bindParam(':option', $option);
       return $query2->execute();
     }
-    else {
-      $query2 = $this->db->prepare('INSERT INTO ' . $this->table . ' (`user_id`, `option`, `value`) VALUES (:user_id, :option, :value)');
-      $query2->bindValue(':user_id', $userId, PDO::PARAM_INT);
-      $query2->bindParam(':option', $option);
-      $query2->bindParam(':value', $value);
-      return $query2->execute();
-    }
+    $query2 = $this->db->prepare('INSERT INTO ' . $this->table . ' (`user_id`, `option`, `value`) VALUES (:user_id, :option, :value)');
+    $query2->bindValue(':user_id', $userId, PDO::PARAM_INT);
+    $query2->bindParam(':option', $option);
+    $query2->bindParam(':value', $value);
+    return $query2->execute();
   }
 
   //---------------------------------------------------------------------------
@@ -415,12 +462,9 @@ class UserOptionModel
    */
   public function true(string $username, string $option): bool {
     $userId = $this->resolveUserId($username);
-    $query  = $this->db->prepare('SELECT value FROM ' . $this->table . ' WHERE `user_id` = :user_id AND `option` = :option');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':option', $option);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
-      $val = trim((string) $row['value']);
+    $value  = $userId === null ? false : ($this->optionsOf($userId, $this->table)[$option] ?? false);
+    if ($value !== false) {
+      $val = trim($value);
       return $val !== '' && strtolower($val) !== 'no' && strtolower($val) !== 'false' && $val !== '0';
     }
     return false;

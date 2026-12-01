@@ -125,7 +125,7 @@ class AbsenceService {
         $usercount = $this->userModel->countUsers();
         if ($usercount === 0)
           return false;
-        $lastDayOfMonth = date('t', strtotime($year . '-' . $month . '-01'));
+        $lastDayOfMonth = date('t', (int) strtotime($year . '-' . $month . '-01'));
         $absences       = $this->absenceDayModel->countAllAbsences('%', $year . $month . sprintf('%02d', (int) $day), $year . $month . sprintf('%02d', $lastDayOfMonth));
       }
 
@@ -147,8 +147,8 @@ class AbsenceService {
    * @param string                     $username          Username
    * @param string                     $year              Year
    * @param string                     $month             Month
-   * @param array<int, bool|int|string> $currentAbsences   Current absences array
-   * @param array<int, bool|int|string> $requestedAbsences Requested absences array
+   * @param array<int, int|string> $currentAbsences   Current absences array (absence ids, '0' or 0 for none)
+   * @param array<int, int|string> $requestedAbsences Requested absences array (absence ids, '0', or 'takeover')
    * @param string                     $regionId          Region ID
    * @param string                     $errorMessage      Error message reference
    *
@@ -487,7 +487,7 @@ class AbsenceService {
 
         if ($allow = $this->absenceModel->getAllowMonth($requestedAbsences[$i])) {
           $myts        = strtotime($year . '-' . $month . '-01');
-          $daysInMonth = date("t", $myts);
+          $daysInMonth = date("t", (int) $myts);
           $countFrom   = $year . $month . '01';
           $countTo     = $year . $month . $daysInMonth;
           $taken       = $this->countAbsence($username, (string) $requestedAbsences[$i], $countFrom, $countTo, true, false);
@@ -516,8 +516,8 @@ class AbsenceService {
           $taken     = $this->countAbsence($username, (string) $requestedAbsences[$i], $countFrom, $countTo, true, false);
 
           if ((($taken + 1) > $allow && $requestedAbsences[$i] != $currentAbsences[$i]) || $this->countAbsenceRequestedMonth($requestedAbsences, (string) $requestedAbsences[$i]) > $allow) {
-            $declinedReasons[$i]    = "<strong>" . $year . "-" . $month . "-" . sprintf("%02d", ($i)) . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . str_replace('%1%', $allow, $this->LANG['alert_decl_allowyear_reached']);
-            $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . str_replace('%1%', $allow, $this->LANG['alert_decl_allowyear_reached']);
+            $declinedReasons[$i]    = "<strong>" . $year . "-" . $month . "-" . sprintf("%02d", ($i)) . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . str_replace('%1%', (string) $allow, $this->LANG['alert_decl_allowyear_reached']);
+            $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . str_replace('%1%', (string) $allow, $this->LANG['alert_decl_allowyear_reached']);
             $declinedAbsences[$i]   = $requestedAbsences[$i];
             $approvedAbsences[$i]   = $currentAbsences[$i];
           }
@@ -672,10 +672,10 @@ class AbsenceService {
     $absList .= "</ul>";
 
     $subject = str_replace('%app_name%', $appTitle, $this->LANG['email_subject_absence_approval']);
-    $message = file_get_contents(WEBSITE_ROOT . '/resources/templates/email_html.html');
-    $intro   = file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html');
-    $body    = file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/body_absence_approval.html');
-    $outro   = file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html');
+    $message = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/email_html.html');
+    $intro   = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html');
+    $body    = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/body_absence_approval.html');
+    $outro   = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html');
 
     $message = str_replace('%intro%', $intro, $message);
     $message = str_replace('%body%', $body, $message);
@@ -771,7 +771,7 @@ class AbsenceService {
     $count = $this->absenceDayModel->countAbsence($user, $absid, $from, $to);
 
     if ($useFactor) {
-      $count *= $this->absenceModel->getFactor((string) $absid);
+      $count *= (float) $this->absenceModel->getFactor((string) $absid);
     }
 
     //
@@ -836,7 +836,7 @@ class AbsenceService {
       // Now loop through each day of the month
       //
       for ($i = $firstday; $i <= $lastday; $i++) {
-        $weekday = (int) date('N', mktime(0, 0, 0, $month, $i, $year));
+        $weekday = (int) date('N', (int) mktime(0, 0, 0, $month, $i, $year));
         $holiday = $holidayMap[$i] ?? 1;
         if ($weekday < 6) {
           //
@@ -900,7 +900,7 @@ class AbsenceService {
   /**
    * Counts all requested absences for a month.
    *
-   * @param array<int, string> $requestedAbsences Requested absences array
+   * @param array<int, int|string> $requestedAbsences Requested absences array
    * @param string|int        $absence           Absence ID
    *
    * @return int Count of requested absences
@@ -919,7 +919,7 @@ class AbsenceService {
   /**
    * Counts all requested absences for a week (7 sequential values in the array).
    *
-   * @param array<int, string> $requestedAbsences Requested absences array
+   * @param array<int, int|string> $requestedAbsences Requested absences array
    * @param string|int        $absence           Absence ID
    * @param int               $startAt           Starting index in the array
    *

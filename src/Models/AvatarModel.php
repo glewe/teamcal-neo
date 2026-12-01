@@ -173,8 +173,10 @@ class AvatarModel
             else {
               $ratio = 1;
             }
-            $nWidth  = (int) floor($width * $ratio);
-            $nHeight = (int) floor($height * $ratio);
+            // imagecreate*() requires at least one pixel; a tiny source image
+            // can otherwise round down to 0 and make the resize fail.
+            $nWidth  = max(1, (int) floor($width * $ratio));
+            $nHeight = max(1, (int) floor($height * $ratio));
 
             switch (strtolower($this->fileExtension)) {
               case "gif":

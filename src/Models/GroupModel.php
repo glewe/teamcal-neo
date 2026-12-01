@@ -19,6 +19,8 @@ use PDO;
  */
 class GroupModel
 {
+  use CachedRows;
+
   public string $id           = '';
   public string $name         = '';
   public string $description  = '';
@@ -31,7 +33,7 @@ class GroupModel
   /** @var array<int, array<string, mixed>> */
   private static array $cache = [];
 
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -219,10 +221,8 @@ class GroupModel
       }
     }
     // Fallback to DB if not in cache (e.g., after invalidation race)
-    $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    if ($row = $query->fetch()) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       $this->id           = (string) $row['id'];
       $this->name         = (string) $row['name'];
       $this->description  = (string) $row['description'];
@@ -285,7 +285,11 @@ class GroupModel
     $this->loadCache();
     foreach (self::$cache as $row) {
       if ($row['name'] === $name) {
-        return $row['id'];
+        $id = $row['id'] ?? null;
+        if (is_int($id) || is_string($id)) {
+          return $id;
+        }
+        return 0;
       }
     }
     // Fallback
@@ -293,7 +297,7 @@ class GroupModel
     $query->bindParam(':name', $name);
     $query->execute();
     $id = $query->fetchColumn();
-    return $id !== false ? $id : 0;
+    return (is_int($id) || is_string($id)) ? $id : 0;
   }
 
   //---------------------------------------------------------------------------
@@ -312,10 +316,7 @@ class GroupModel
       }
     }
     // Fallback
-    $query = $this->db->prepare('SELECT maxabsent FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    $val = $query->fetchColumn();
+    $val = $this->cachedRow($id)['maxabsent'] ?? false;
     return $val !== false ? $val : 0;
   }
 
@@ -335,10 +336,7 @@ class GroupModel
       }
     }
     // Fallback
-    $query = $this->db->prepare('SELECT maxabsentwe FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    $val = $query->fetchColumn();
+    $val = $this->cachedRow($id)['maxabsentwe'] ?? false;
     return $val !== false ? $val : 0;
   }
 
@@ -358,10 +356,7 @@ class GroupModel
       }
     }
     // Fallback
-    $query = $this->db->prepare('SELECT minpresent FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    $val = $query->fetchColumn();
+    $val = $this->cachedRow($id)['minpresent'] ?? false;
     return $val !== false ? $val : 0;
   }
 
@@ -381,10 +376,7 @@ class GroupModel
       }
     }
     // Fallback
-    $query = $this->db->prepare('SELECT minpresentwe FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    $val = $query->fetchColumn();
+    $val = $this->cachedRow($id)['minpresentwe'] ?? false;
     return $val !== false ? $val : 0;
   }
 
@@ -404,10 +396,7 @@ class GroupModel
       }
     }
     // Fallback
-    $query = $this->db->prepare('SELECT name FROM ' . $this->table . ' WHERE id = :id');
-    $query->bindParam(':id', $id);
-    $query->execute();
-    $val = $query->fetchColumn();
+    $val = $this->cachedRow($id)['name'] ?? false;
     return $val !== false ? (string) $val : false;
   }
 
@@ -417,9 +406,9 @@ class GroupModel
    *
    * @param string|int $id Group ID to find
    *
-   * @return array<int, array<string, mixed>>|bool True or false
+   * @return array<int, array<string, mixed>>|false A list with the row, or false if not found
    */
-  public function getRowById(string|int $id): array|bool {
+  public function getRowById(string|int $id): array|false {
     $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE id = :id');
     $query->bindParam(':id', $id);
     $query->execute();

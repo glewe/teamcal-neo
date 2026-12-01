@@ -69,11 +69,8 @@ class AttachmentModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -94,10 +91,7 @@ class AttachmentModel
     if (isset($this->usernameCache[$userId])) {
       return $this->usernameCache[$userId];
     }
-    $query = $this->db->prepare('SELECT username FROM ' . $this->users_table . ' WHERE id = :id');
-    $query->bindValue(':id', $userId, PDO::PARAM_INT);
-    $query->execute();
-    $username = $query->fetchColumn();
+    $username = UserLookup::usernameById($this->db, $this->users_table, $userId) ?? false;
     return $this->usernameCache[$userId] = ($username !== false ? (string) $username : '');
   }
 
@@ -108,9 +102,9 @@ class AttachmentModel
    * @param string $filename File name
    * @param string $uploader Uploader username
    *
-   * @return string|bool Last insert ID or boolean result
+   * @return string|false Last insert ID or false
    */
-  public function create(string $filename, string $uploader): string|bool {
+  public function create(string $filename, string $uploader): string|false {
     // Check if the file already exists to avoid duplicate entry error
     $query = $this->db->prepare('SELECT id FROM ' . $this->table . ' WHERE filename = :filename');
     $query->bindParam(':filename', $filename);
@@ -184,9 +178,9 @@ class AttachmentModel
    *
    * @param string $filename File name to find
    *
-   * @return string|bool Record ID or false
+   * @return string|false Record ID or false
    */
-  public function getId(string $filename): string|bool {
+  public function getId(string $filename): string|false {
     $query = $this->db->prepare('SELECT id FROM ' . $this->table . ' WHERE filename = :filename');
     $query->bindParam(':filename', $filename);
     if ($query->execute() && $row = $query->fetch()) {
@@ -222,9 +216,9 @@ class AttachmentModel
    *
    * @param string $fileid File ID to find
    *
-   * @return string|bool Uploader username or false
+   * @return string|false Uploader username or false
    */
-  public function getUploaderById(string $fileid): string|bool {
+  public function getUploaderById(string $fileid): string|false {
     $query = $this->db->prepare('SELECT uploader_id FROM ' . $this->table . ' WHERE id = :id');
     $query->bindParam(':id', $fileid);
     if ($query->execute() && $row = $query->fetch()) {

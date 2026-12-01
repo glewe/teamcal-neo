@@ -160,8 +160,8 @@ class UploadModel
    * @return string Filename extension
    */
   private function getExtension(string $from_file): string {
-    $ext = strtolower(strrchr($from_file, "."));
-    return ltrim($ext, ".");
+    $ext = strrchr($from_file, ".");
+    return $ext === false ? "" : strtolower(ltrim($ext, "."));
   }
 
   //---------------------------------------------------------------------------

@@ -26,7 +26,7 @@ class MessageModel
   public string $popup     = '0';
   public string $type      = 'info';
 
-  private ?PDO   $db         = null;
+  private PDO    $db;
   private string $table      = '';
   private string $umtable    = '';
   private string $usersTable = '';

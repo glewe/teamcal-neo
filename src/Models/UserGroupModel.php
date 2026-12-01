@@ -84,11 +84,8 @@ class UserGroupModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -106,10 +103,7 @@ class UserGroupModel
     if (isset($this->usernameCache[$userId])) {
       return $this->usernameCache[$userId];
     }
-    $query = $this->db->prepare('SELECT username FROM ' . $this->users_table . ' WHERE id = :id');
-    $query->bindValue(':id', $userId, PDO::PARAM_INT);
-    $query->execute();
-    $username = $query->fetchColumn();
+    $username = UserLookup::usernameById($this->db, $this->users_table, $userId) ?? false;
     return $this->usernameCache[$userId] = ($username !== false ? (string) $username : '');
   }
 
@@ -453,18 +447,12 @@ class UserGroupModel
    *
    * @param string $username Username to find
    *
-   * @return array<string, string> Array with all records
+   * @return array<int, string> Group id => membership type
    */
   public function getAllforUser2(string $username): array {
     $records = [];
-    $userId  = $this->resolveUserId($username);
-    $query   = $this->db->prepare("SELECT * FROM {$this->table} WHERE user_id = :user_id AND (type = 'manager' OR type = 'member')");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $records[$row['group_id']] = (string) $row['type'];
-      }
+    foreach ($this->membershipsOf($username, ['manager', 'member']) as $row) {
+      $records[$row['group_id']] = $row['type'];
     }
     return $records;
   }
@@ -499,14 +487,8 @@ class UserGroupModel
    * @return string Group ID of first group found or 'unknown'
    */
   public function getGroupName(string $username): string {
-    $userId = $this->resolveUserId($username);
-    $query  = $this->db->prepare("SELECT group_id FROM {$this->table} WHERE user_id = :user_id AND (type = 'manager' OR type = 'member')");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
-      return (string) $row['group_id'];
-    }
-    return 'unknown';
+    $rows = $this->membershipsOf($username, ['manager', 'member']);
+    return $rows === [] ? 'unknown' : (string) $rows[0]['group_id'];
   }
 
   //---------------------------------------------------------------------------
@@ -541,19 +523,7 @@ class UserGroupModel
    * @return string[] Array with usernames of group managers
    */
   public function getGuestships(string $username): array {
-    $records = [];
-    $userId  = $this->resolveUserId($username);
-    $type    = 'guest';
-    $query   = $this->db->prepare("SELECT group_id FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $records[] = (string) $row['group_id'];
-      }
-    }
-    return $records;
+    return array_map(fn(array $row) => (string) $row['group_id'], $this->membershipsOf($username, ['guest']));
   }
 
   //---------------------------------------------------------------------------
@@ -565,19 +535,26 @@ class UserGroupModel
    * @return string[] Array with usernames of group managers
    */
   public function getManagerships(string $username): array {
-    $records = [];
-    $userId  = $this->resolveUserId($username);
-    $type    = 'manager';
-    $query   = $this->db->prepare("SELECT group_id FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $records[] = (string) $row['group_id'];
-      }
+    return array_map(fn(array $row) => (string) $row['group_id'], $this->membershipsOf($username, ['manager']));
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Groups in which the calendar hides a user when "Hide Managers in
+   * All-by-Group and Group Display" is on: the groups the user manages but is
+   * not a member of. A user who is a member of no group is hidden nowhere, so
+   * a pure manager stays visible somewhere.
+   *
+   * @param string $username Username to check
+   *
+   * @return string[] Group IDs
+   */
+  public function getHiddenManagerGroups(string $username): array {
+    $memberships = $this->getMemberships($username);
+    if ($memberships === []) {
+      return [];
     }
-    return $records;
+    return array_values(array_diff($this->getManagerships($username), $memberships));
   }
 
   //---------------------------------------------------------------------------
@@ -589,19 +566,7 @@ class UserGroupModel
    * @return string[] Array with usernames of group managers
    */
   public function getMemberships(string $username): array {
-    $records = [];
-    $userId  = $this->resolveUserId($username);
-    $type    = 'member';
-    $query   = $this->db->prepare("SELECT group_id FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $records[] = (string) $row['group_id'];
-      }
-    }
-    return $records;
+    return array_map(fn(array $row) => (string) $row['group_id'], $this->membershipsOf($username, ['member']));
   }
 
   //---------------------------------------------------------------------------
@@ -613,13 +578,7 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGroupManager(string $username): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'manager';
-    $query  = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['manager']) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -632,14 +591,7 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGroupManagerOfGroup(string $username, string $groupid): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'manager';
-    $query  = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND group_id = :groupid AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':groupid', $groupid);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['manager'], $groupid) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -652,22 +604,9 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGroupManagerOfUser(string $user1, string $user2): bool {
-    $userId1 = $this->resolveUserId($user1);
-    $userId2 = $this->resolveUserId($user2);
-    $query   = $this->db->prepare('SELECT group_id FROM ' . $this->table . ' WHERE user_id = :user_id');
-    $query->bindValue(':user_id', $userId2, PDO::PARAM_INT);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $type   = 'manager';
-        $query2 = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND group_id = :groupid AND type = :type");
-        $query2->bindValue(':user_id', $userId1, PDO::PARAM_INT);
-        $query2->bindParam(':groupid', $row['group_id']);
-        $query2->bindParam(':type', $type);
-        $result2 = $query2->execute();
-        if ($result2 && $query2->fetchColumn() > 0) {
-          return true;
-        }
+    foreach ($this->membershipsOf($user2) as $row) {
+      if ($this->membershipsOf($user1, ['manager'], (string) $row['group_id']) !== []) {
+        return true;
       }
     }
     return false;
@@ -682,13 +621,7 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGroupMember(string $username): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'member';
-    $query  = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['member']) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -700,13 +633,7 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGuest(string $username): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'guest';
-    $query  = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['guest']) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -719,14 +646,7 @@ class UserGroupModel
    * @return bool True if he is, false if not
    */
   public function isGuestOfGroup(string $username, string $groupid): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'guest';
-    $query  = $this->db->prepare("SELECT COUNT(*) FROM {$this->table} WHERE user_id = :user_id AND group_id = :groupid AND type = :type");
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':groupid', $groupid);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['guest'], $groupid) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -739,14 +659,7 @@ class UserGroupModel
    * @return bool True if member, false if not
    */
   public function isMemberOfGroup(string $username, string $groupid): bool {
-    $userId = $this->resolveUserId($username);
-    $type   = 'member';
-    $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND group_id = :groupid AND type = :type');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':groupid', $groupid);
-    $query->bindParam(':type', $type);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['member'], $groupid) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -759,16 +672,7 @@ class UserGroupModel
    * @return bool True if member, false if not
    */
   public function isMemberOrManagerOfGroup(string $username, string $groupid): bool {
-    $userId = $this->resolveUserId($username);
-    $type1  = 'manager';
-    $type2  = 'member';
-    $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND group_id = :groupid AND (type = :type1 OR type = :type2)');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':groupid', $groupid);
-    $query->bindParam(':type1', $type1);
-    $query->bindParam(':type2', $type2);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, ['manager', 'member'], $groupid) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -781,12 +685,7 @@ class UserGroupModel
    * @return bool True if member, false if not
    */
   public function isMemberOrGuestOfGroup(string $username, string $groupid): bool {
-    $userId = $this->resolveUserId($username);
-    $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND group_id = :groupid');
-    $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
-    $query->bindParam(':groupid', $groupid);
-    $result = $query->execute();
-    return (bool) ($result && $query->fetchColumn() > 0);
+    return $this->membershipsOf($username, null, $groupid) !== [];
   }
 
   //---------------------------------------------------------------------------
@@ -845,29 +744,10 @@ class UserGroupModel
    * @return bool True if they do, false if not
    */
   public function shareGroups(string $user1, string $user2): bool {
-    $userId1 = $this->resolveUserId($user1);
-    $userId2 = $this->resolveUserId($user2);
-    $query   = $this->db->prepare('SELECT group_id FROM ' . $this->table . ' WHERE user_id = :user_id AND (type = :type1 OR type = :type2 OR type = :type3)');
-    $type1   = 'manager';
-    $type2   = 'member';
-    $type3   = 'guest';
-    $query->bindValue(':user_id', $userId1, PDO::PARAM_INT);
-    $query->bindParam(':type1', $type1);
-    $query->bindParam(':type2', $type2);
-    $query->bindParam(':type3', $type3);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $query2 = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND group_id = :groupid AND (type = :type1 OR type = :type2 OR type = :type3)');
-        $query2->bindValue(':user_id', $userId2, PDO::PARAM_INT);
-        $query2->bindParam(':groupid', $row['group_id']);
-        $query2->bindParam(':type1', $type1);
-        $query2->bindParam(':type2', $type2);
-        $query2->bindParam(':type3', $type3);
-        $result2 = $query2->execute();
-        if ($result2 && $query2->fetchColumn() > 0) {
-          return true;
-        }
+    $types = ['manager', 'member', 'guest'];
+    foreach ($this->membershipsOf($user1, $types) as $row) {
+      if ($this->membershipsOf($user2, $types, (string) $row['group_id']) !== []) {
+        return true;
       }
     }
     return false;
@@ -883,29 +763,77 @@ class UserGroupModel
    * @return bool True if they do, false if not
    */
   public function shareGroupMemberships(string $user1, string $user2): bool {
-    $userId1 = $this->resolveUserId($user1);
-    $userId2 = $this->resolveUserId($user2);
-    $type1   = 'manager';
-    $type2   = 'member';
-    $query   = $this->db->prepare('SELECT group_id FROM ' . $this->table . ' WHERE user_id = :user_id AND (type = :type1 OR type = :type2)');
-    $query->bindValue(':user_id', $userId1, PDO::PARAM_INT);
-    $query->bindParam(':type1', $type1);
-    $query->bindParam(':type2', $type2);
-    $result = $query->execute();
-    if ($result) {
-      while ($row = $query->fetch()) {
-        $query2 = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND group_id = :groupid AND (type = :type1 OR type = :type2)');
-        $query2->bindValue(':user_id', $userId2, PDO::PARAM_INT);
-        $query2->bindParam(':groupid', $row['group_id']);
-        $query2->bindParam(':type1', $type1);
-        $query2->bindParam(':type2', $type2);
-        $result2 = $query2->execute();
-        if ($result2 && $query2->fetchColumn() > 0) {
-          return true;
-        }
+    $types = ['manager', 'member'];
+    foreach ($this->membershipsOf($user1, $types) as $row) {
+      if ($this->membershipsOf($user2, $types, (string) $row['group_id']) !== []) {
+        return true;
       }
     }
     return false;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Group memberships of a user, optionally filtered by type and group.
+   *
+   * All memberships of the user are read with one query (ordered by group id)
+   * and, on the application connection, kept in the request cache, which any
+   * write clears. The group id is compared as an integer, like MySQL compares
+   * a string with the integer column.
+   *
+   * @param string             $username Username
+   * @param array<int, string>|null $types    Membership types to keep, null for all
+   * @param string|null        $groupid  Group id to keep, null for all
+   *
+   * @return list<array{id: int, group_id: int, type: string}>
+   */
+  private function membershipsOf(string $username, ?array $types = null, ?string $groupid = null): array {
+    $userId = $this->resolveUserId($username);
+    if ($userId === null) {
+      return [];
+    }
+    $load = function () use ($userId): array {
+      $query = $this->db->prepare('SELECT id, group_id, type FROM ' . $this->table . ' WHERE user_id = :user_id ORDER BY group_id');
+      $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
+      $query->execute();
+      $rows = [];
+      while ($row = $query->fetch()) {
+        $rows[] = ['id' => (int) $row['id'], 'group_id' => (int) $row['group_id'], 'type' => (string) $row['type']];
+      }
+      return $rows;
+    };
+    $rows = $this->db instanceof \App\Core\AppPdo ? $this->db->cache->remember('ug:' . $this->table . ':' . $userId, $load) : $load();
+    return array_values(array_filter($rows, fn(array $row) => ($types === null || in_array($row['type'], $types, true)) && ($groupid === null || $row['group_id'] === (int) $groupid)));
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Reads the memberships of many users with one query and keeps them in the
+   * request cache, so later membership checks for these users need no query.
+   * Does nothing on a plain PDO.
+   *
+   * @param array<int, int> $userIds User ids
+   */
+  public function preload(array $userIds): void {
+    if (!$this->db instanceof \App\Core\AppPdo || $userIds === []) {
+      return;
+    }
+    $cache   = $this->db->cache;
+    $missing = array_values(array_filter(
+      array_unique(array_map('intval', $userIds)),
+      fn(int $id) => !$cache->has('ug:' . $this->table . ':' . $id)
+    ));
+    foreach (array_chunk($missing, 500) as $chunk) {
+      $rows  = array_fill_keys($chunk, []);
+      $query = $this->db->prepare('SELECT id, user_id, group_id, type FROM ' . $this->table . ' WHERE user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY user_id, group_id');
+      $query->execute($chunk);
+      while ($row = $query->fetch()) {
+        $rows[(int) $row['user_id']][] = ['id' => (int) $row['id'], 'group_id' => (int) $row['group_id'], 'type' => (string) $row['type']];
+      }
+      foreach ($rows as $id => $memberships) {
+        $cache->set('ug:' . $this->table . ':' . $id, $memberships);
+      }
+    }
   }
 
   //---------------------------------------------------------------------------

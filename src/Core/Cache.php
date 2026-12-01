@@ -49,7 +49,14 @@ class Cache
     }
 
     $content = file_get_contents($filename);
-    $data    = unserialize($content);
+    if ($content === false) {
+      return null;
+    }
+    $data = unserialize($content);
+    if (!is_array($data) || !array_key_exists('expire', $data) || !array_key_exists('value', $data)) {
+      // A truncated or foreign file: treat it as a miss rather than failing.
+      return null;
+    }
 
     if ($data['expire'] > 0 && time() > $data['expire']) {
       $this->delete($key);
@@ -105,7 +112,7 @@ class Cache
    * @return bool True on success
    */
   public function flush(): bool {
-    $files = glob($this->cacheDir . '*.cache');
+    $files = glob($this->cacheDir . '*.cache') ?: [];
     foreach ($files as $file) {
       if (is_file($file)) {
         unlink($file);

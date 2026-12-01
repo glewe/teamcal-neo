@@ -33,18 +33,18 @@ class YearController extends BaseController
     $user        = '';
 
     if (isset($_GET['year']) && isset($_GET['region']) && isset($_GET['user'])) {
-      $yyyy = sanitize($_GET['year']);
+      $yyyy = sanitizeParam($_GET['year']);
       if (!is_numeric($yyyy) || strlen($yyyy) != 4 || !checkdate(1, 1, intval($yyyy))) {
         $missingData = true;
       }
 
-      $region = sanitize($_GET['region']);
+      $region = sanitizeParam($_GET['region']);
       if (!$this->regionModel->getById($region)) {
         $missingData = true;
       }
 
       if (strlen($_GET['user'])) {
-        $user = sanitize($_GET['user']);
+        $user = sanitizeParam($_GET['user']);
         if ($user !== 'Public' && !$this->userModel->exists($user)) {
           $missingData = true;
         }
@@ -75,6 +75,7 @@ class YearController extends BaseController
     $viewData = [];
     $currDate = date('Y-m-d');
     $users    = $this->userModel->getAll();
+    $this->userGroupModel->preload(array_map('intval', array_column($users, 'id'))); // for the visibility check below
 
     for ($i = 1; $i <= 12; $i++) {
       $weekdayGrid = CalendarDayModel::buildWeekdayGrid($yyyy, (string) $i);
@@ -107,7 +108,7 @@ class YearController extends BaseController
           $bgcolor = 'background-color: #' . $this->holidayModel->getBgColor((string) $viewData['month'][$i][$d]['hol']) . ';';
         }
 
-        $loopDate = date('Y-m-d', mktime(0, 0, 0, $i, $d, (int) $yyyy));
+        $loopDate = date('Y-m-d', (int) mktime(0, 0, 0, $i, $d, (int) $yyyy));
         if ($loopDate == $currDate) {
           $border = 'border: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';';
         }
@@ -134,7 +135,7 @@ class YearController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }

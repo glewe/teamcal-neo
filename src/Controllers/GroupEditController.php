@@ -31,7 +31,7 @@ class GroupEditController extends BaseController
     $missingData = false;
 
     if (isset($_GET['id'])) {
-      $id = sanitize($_GET['id']);
+      $id = sanitizeParam($_GET['id']);
       if (!$GG->getById($id)) {
         $missingData = true;
       }
@@ -74,7 +74,7 @@ class GroupEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }

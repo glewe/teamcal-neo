@@ -162,7 +162,7 @@ class StatisticsController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
       // Check CSRF token - assuming it's passed via AJAX (FormData includes hidden inputs)
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -241,7 +241,7 @@ class StatisticsController extends BaseController
       case 'month':
         $viewData['from'] = date("Y") . '-' . date("m") . '-01';
         $myts = strtotime($viewData['from']);
-        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", $myts));
+        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", (int) $myts));
         break;
     }
 
@@ -286,7 +286,7 @@ class StatisticsController extends BaseController
       unset($user);
     }
     else {
-      $groups = ($viewData['groupid'] == "all") ? $viewData['groups'] : [$this->groupModel->getRowById($viewData['groupid'])];
+      $groups = ($viewData['groupid'] == "all") ? $viewData['groups'] : ($this->groupModel->getRowById($viewData['groupid']) ?: []); // getRowById() already returns a list with the row
       foreach ($groups as $group) {
         $labels[] = '"' . $group['name'] . '"';
         $users    = $this->userGroupModel->getAllforGroup((string) $group['id']);
@@ -354,7 +354,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -428,7 +428,7 @@ class StatisticsController extends BaseController
       case 'month':
         $viewData['from'] = date("Y") . '-' . date("m") . '-01';
         $myts = strtotime($viewData['from']);
-        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", $myts));
+        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", (int) $myts));
         break;
     }
 
@@ -522,7 +522,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -596,7 +596,7 @@ class StatisticsController extends BaseController
       case 'month':
         $viewData['from'] = date("Y") . '-' . date("m") . '-01';
         $myts = strtotime($viewData['from']);
-        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", $myts));
+        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", (int) $myts));
         break;
     }
 
@@ -650,7 +650,7 @@ class StatisticsController extends BaseController
       unset($user);
     }
     else {
-      $groups = ($viewData['groupid'] == "all") ? $viewData['groups'] : [$this->groupModel->getRowById($viewData['groupid'])];
+      $groups = ($viewData['groupid'] == "all") ? $viewData['groups'] : ($this->groupModel->getRowById($viewData['groupid']) ?: []); // getRowById() already returns a list with the row
       foreach ($groups as $group) {
         $groupPresences = 0;
         $labels[]       = '"' . $group['name'] . '"';
@@ -727,7 +727,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -801,7 +801,7 @@ class StatisticsController extends BaseController
       case 'month':
         $viewData['from'] = date("Y") . '-' . date("m") . '-01';
         $myts = strtotime($viewData['from']);
-        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", $myts));
+        $viewData['to'] = date("Y") . '-' . date("m") . '-' . sprintf('%02d', date("t", (int) $myts));
         break;
     }
 
@@ -877,7 +877,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -982,7 +982,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -1023,11 +1023,11 @@ class StatisticsController extends BaseController
       : $this->userGroupModel->getAllForGroup((string) $viewData['groupid']);
 
     for ($m = 1; $m <= 12; $m++) {
-      $monthName = date("M", mktime(0, 0, 0, $m, 10)); // Short month name
+      $monthName = date("M", (int) mktime(0, 0, 0, $m, 10)); // Short month name
       $labels[]  = '"' . $monthName . '"';
 
       $from = $viewData['year'] . '-' . sprintf('%02d', $m) . '-01';
-      $to   = $viewData['year'] . '-' . sprintf('%02d', $m) . '-' . date('t', mktime(0, 0, 0, $m, 1, (int) $viewData['year']));
+      $to   = $viewData['year'] . '-' . sprintf('%02d', $m) . '-' . date('t', (int) mktime(0, 0, 0, $m, 1, (int) $viewData['year']));
 
       $countFrom = str_replace('-', '', $from);
       $countTo   = str_replace('-', '', $to);
@@ -1086,7 +1086,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -1136,12 +1136,12 @@ class StatisticsController extends BaseController
       for ($m = 1; $m <= 12; $m++) {
         $month       = sprintf("%02d", $m);
         $monthMap    = $this->absenceDayModel->getMonthMap($user['username'], (string) $viewData['year'], $month);
-        $daysInMonth = date('t', strtotime($viewData['year'] . '-' . $month . '-01'));
+        $daysInMonth = date('t', (int) strtotime($viewData['year'] . '-' . $month . '-01'));
         for ($d = 1; $d <= $daysInMonth; $d++) {
           $absId = $monthMap[$d] ?? 0;
           if ($absId > 0 && in_array($absId, $targetAbsences)) {
             $date = $viewData['year'] . '-' . $month . '-' . sprintf("%02d", $d);
-            $dow  = (int) date('N', strtotime($date));
+            $dow  = (int) date('N', (int) strtotime($date));
             $counts[$dow]++;
           }
         }
@@ -1196,7 +1196,7 @@ class StatisticsController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -1253,7 +1253,7 @@ class StatisticsController extends BaseController
 
       for ($m = 1; $m <= 12; $m++) {
         $month    = sprintf("%02d", $m);
-        $maxDays  = date('t', strtotime($viewData['year'] . '-' . $month . '-01'));
+        $maxDays  = date('t', (int) strtotime($viewData['year'] . '-' . $month . '-01'));
         $monthMap = $this->absenceDayModel->getMonthMap($user['username'], (string) $viewData['year'], $month);
 
         for ($d = 1; $d <= $maxDays; $d++) {

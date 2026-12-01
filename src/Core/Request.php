@@ -112,7 +112,7 @@ class Request
    */
   public function getAlpha(string $key, string $default = ''): string {
     $val = $this->get($key, $default);
-    return preg_replace('/[^a-zA-Z0-9]/', '', (string) $val);
+    return preg_replace('/[^a-zA-Z0-9]/', '', (string) $val) ?? '';
   }
 
   //---------------------------------------------------------------------------
@@ -126,6 +126,6 @@ class Request
    */
   public function postAlpha(string $key, string $default = ''): string {
     $val = $this->post($key, $default);
-    return preg_replace('/[^a-zA-Z0-9]/', '', (string) $val);
+    return preg_replace('/[^a-zA-Z0-9]/', '', (string) $val) ?? '';
   }
 }

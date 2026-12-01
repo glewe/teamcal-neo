@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
+class ComposerStaticInita0915656162ceea7611c63d576778ce3
 {
     public static $files = array (
         '320cde22f66dd4f5d3fd621d3e88b98f' => __DIR__ . '/..' . '/symfony/polyfill-ctype/bootstrap.php',
@@ -43,11 +43,6 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
             'PhpOption\\' => 10,
             'ParagonIE\\ConstantTime\\' => 23,
             'PHPMailer\\PHPMailer\\' => 20,
-        ),
-        'M' =>
-        array (
-            'MatthiasMullie\\PathConverter\\' => 29,
-            'MatthiasMullie\\Minify\\' => 22,
         ),
         'G' =>
         array (
@@ -99,14 +94,6 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
         'PHPMailer\\PHPMailer\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpmailer/phpmailer/src',
-        ),
-        'MatthiasMullie\\PathConverter\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/matthiasmullie/path-converter/src',
-        ),
-        'MatthiasMullie\\Minify\\' =>
-        array (
-            0 => __DIR__ . '/..' . '/matthiasmullie/minify/src',
         ),
         'GrahamCampbell\\ResultType\\' =>
         array (
@@ -188,11 +175,16 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
         'App\\Controllers\\VerifyController' => __DIR__ . '/../..' . '/src/Controllers/VerifyController.php',
         'App\\Controllers\\ViewProfileController' => __DIR__ . '/../..' . '/src/Controllers/ViewProfileController.php',
         'App\\Controllers\\YearController' => __DIR__ . '/../..' . '/src/Controllers/YearController.php',
+        'App\\Core\\AppPdo' => __DIR__ . '/../..' . '/src/Core/AppPdo.php',
+        'App\\Core\\AppStatement' => __DIR__ . '/../..' . '/src/Core/AppStatement.php',
         'App\\Core\\BaseController' => __DIR__ . '/../..' . '/src/Core/BaseController.php',
         'App\\Core\\Cache' => __DIR__ . '/../..' . '/src/Core/Cache.php',
         'App\\Core\\Container' => __DIR__ . '/../..' . '/src/Core/Container.php',
         'App\\Core\\Controller' => __DIR__ . '/../..' . '/src/Core/Controller.php',
+        'App\\Core\\Db' => __DIR__ . '/../..' . '/src/Core/Db.php',
+        'App\\Core\\Profiler' => __DIR__ . '/../..' . '/src/Core/Profiler.php',
         'App\\Core\\Request' => __DIR__ . '/../..' . '/src/Core/Request.php',
+        'App\\Core\\RequestCache' => __DIR__ . '/../..' . '/src/Core/RequestCache.php',
         'App\\Core\\Router' => __DIR__ . '/../..' . '/src/Core/Router.php',
         'App\\Core\\TemplateEngine' => __DIR__ . '/../..' . '/src/Core/TemplateEngine.php',
         'App\\Exceptions\\ContainerException' => __DIR__ . '/../..' . '/src/Exceptions/ContainerException.php',
@@ -206,6 +198,7 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
         'App\\Models\\AllowanceModel' => __DIR__ . '/../..' . '/src/Models/AllowanceModel.php',
         'App\\Models\\AttachmentModel' => __DIR__ . '/../..' . '/src/Models/AttachmentModel.php',
         'App\\Models\\AvatarModel' => __DIR__ . '/../..' . '/src/Models/AvatarModel.php',
+        'App\\Models\\CachedRows' => __DIR__ . '/../..' . '/src/Models/CachedRows.php',
         'App\\Models\\CalendarDayModel' => __DIR__ . '/../..' . '/src/Models/CalendarDayModel.php',
         'App\\Models\\ConfigModel' => __DIR__ . '/../..' . '/src/Models/ConfigModel.php',
         'App\\Models\\DatabaseStructureModel' => __DIR__ . '/../..' . '/src/Models/DatabaseStructureModel.php',
@@ -224,6 +217,7 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
         'App\\Models\\UploadModel' => __DIR__ . '/../..' . '/src/Models/UploadModel.php',
         'App\\Models\\UserAttachmentModel' => __DIR__ . '/../..' . '/src/Models/UserAttachmentModel.php',
         'App\\Models\\UserGroupModel' => __DIR__ . '/../..' . '/src/Models/UserGroupModel.php',
+        'App\\Models\\UserLookup' => __DIR__ . '/../..' . '/src/Models/UserLookup.php',
         'App\\Models\\UserMessageModel' => __DIR__ . '/../..' . '/src/Models/UserMessageModel.php',
         'App\\Models\\UserModel' => __DIR__ . '/../..' . '/src/Models/UserModel.php',
         'App\\Models\\UserOptionModel' => __DIR__ . '/../..' . '/src/Models/UserOptionModel.php',
@@ -513,17 +507,6 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
         'HTMLPurifier_Zipper' => __DIR__ . '/..' . '/ezyang/htmlpurifier/library/HTMLPurifier/Zipper.php',
         'Jumbojett\\OpenIDConnectClient' => __DIR__ . '/..' . '/jumbojett/openid-connect-php/src/OpenIDConnectClient.php',
         'Jumbojett\\OpenIDConnectClientException' => __DIR__ . '/..' . '/jumbojett/openid-connect-php/src/OpenIDConnectClient.php',
-        'MatthiasMullie\\Minify\\CSS' => __DIR__ . '/..' . '/matthiasmullie/minify/src/CSS.php',
-        'MatthiasMullie\\Minify\\Exception' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Exception.php',
-        'MatthiasMullie\\Minify\\Exceptions\\BasicException' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Exceptions/BasicException.php',
-        'MatthiasMullie\\Minify\\Exceptions\\FileImportException' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Exceptions/FileImportException.php',
-        'MatthiasMullie\\Minify\\Exceptions\\IOException' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Exceptions/IOException.php',
-        'MatthiasMullie\\Minify\\Exceptions\\PatternMatchException' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Exceptions/PatternMatchException.php',
-        'MatthiasMullie\\Minify\\JS' => __DIR__ . '/..' . '/matthiasmullie/minify/src/JS.php',
-        'MatthiasMullie\\Minify\\Minify' => __DIR__ . '/..' . '/matthiasmullie/minify/src/Minify.php',
-        'MatthiasMullie\\PathConverter\\Converter' => __DIR__ . '/..' . '/matthiasmullie/path-converter/src/Converter.php',
-        'MatthiasMullie\\PathConverter\\ConverterInterface' => __DIR__ . '/..' . '/matthiasmullie/path-converter/src/ConverterInterface.php',
-        'MatthiasMullie\\PathConverter\\NoConverter' => __DIR__ . '/..' . '/matthiasmullie/path-converter/src/NoConverter.php',
         'PHPMailer\\PHPMailer\\DSNConfigurator' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/DSNConfigurator.php',
         'PHPMailer\\PHPMailer\\Exception' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/Exception.php',
         'PHPMailer\\PHPMailer\\OAuth' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/OAuth.php',
@@ -1200,10 +1183,10 @@ class ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInitd3429fb9e484926a53c74e068f9ea3a3::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInita0915656162ceea7611c63d576778ce3::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Db;
 use DirectoryIterator;
 use PDO;
 use RuntimeException;
@@ -406,7 +407,7 @@ class LegacyImportService
       fn(array $r): array => [(int) $r['id'], $r['name'], $r['symbol'], $r['icon'], $r['color'], $r['bgcolor'], $r['bgtrans'], $r['factor'], $r['allowance'], $r['allowmonth'], $r['allowweek'], $r['show_in_remainder'], $r['show_totals'], $r['approval_required'], $r['counts_as_present'], $r['manager_only'], $r['hide_in_profile'], $r['confidential'], $r['takeover']]);
     // counts_as references the same table, so it is set once all absences exist. 0 (the old "none") stays NULL.
     $update = $this->target->prepare('UPDATE ' . $this->t('absences') . ' SET counts_as = ? WHERE id = ?');
-    foreach ($src->query('SELECT id, counts_as FROM `' . $p . 'absences` WHERE counts_as > 0 AND counts_as <> id') as $r) {
+    foreach (Db::query($src, 'SELECT id, counts_as FROM `' . $p . 'absences` WHERE counts_as > 0 AND counts_as <> id') as $r) {
       if ($this->has('absences', (int) $r['counts_as'])) {
         $update->execute([(int) $r['counts_as'], (int) $r['id']]);
       }
@@ -420,7 +421,7 @@ class LegacyImportService
     $this->copyAll($src, $p . 'patterns', 'patterns', ['id', 'name', 'description'],
       fn(array $r): array => [(int) $r['id'], $r['name'], $r['description'] ?? '']);
     $days = [];
-    foreach ($src->query('SELECT * FROM `' . $p . 'patterns` ORDER BY id') as $r) {
+    foreach (Db::query($src, 'SELECT * FROM `' . $p . 'patterns` ORDER BY id') as $r) {
       for ($d = 1; $d <= 7; $d++) {
         if ($this->has('absences', (int) ($r["abs$d"] ?? 0))) {
           $days[] = [(int) $r['id'], $d, (int) $r["abs$d"]];
@@ -446,7 +447,7 @@ class LegacyImportService
       $known[strtolower($key)] = $key;
     }
     $upsert = $this->target->prepare('INSERT INTO ' . $this->t('config') . ' (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
-    foreach ($src->query('SELECT id, name, value FROM `' . $state['srcPrefix'] . 'config` ORDER BY id') as $r) {
+    foreach (Db::query($src, 'SELECT id, name, value FROM `' . $state['srcPrefix'] . 'config` ORDER BY id') as $r) {
       $name = $known[strtolower(trim((string) $r['name']))] ?? null;
       if ($name === null) {
         if (!in_array(trim((string) $r['name']), self::SILENT_CONFIG, true)) {
@@ -487,7 +488,7 @@ class LegacyImportService
    */
   private function stepUsers(PDO $src, array &$state): bool {
     $p       = $state['srcPrefix'];
-    $roleIds = array_flip(array_map('intval', $this->target->query('SELECT id FROM ' . $this->t('roles'))->fetchAll(PDO::FETCH_COLUMN)));
+    $roleIds = array_flip(array_map('intval', Db::query($this->target, 'SELECT id FROM ' . $this->t('roles'))->fetchAll(PDO::FETCH_COLUMN)));
     $columns = ['id', 'username', 'password', 'firstname', 'lastname', 'email', 'order_key', 'role_id', 'locked', 'hidden', 'onhold', 'verify', 'is_system', 'bad_logins', 'bad_logins_start', 'grace_start', 'last_pw_change', 'last_login', 'created', 'oidc_sub'];
     $nextId  = 1;
     $queries = [
@@ -496,7 +497,7 @@ class LegacyImportService
     ];
     foreach ($queries as [$table, $archive, $query]) {
       $insert = $this->target->prepare('INSERT INTO ' . $this->t($table) . ' (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($columns), '?')) . ')');
-      foreach ($src->query($query) as $r) {
+      foreach (Db::query($src, $query) as $r) {
         $role = (int) ($r['role'] ?? 0);
         if ($archive && !isset($roleIds[$role])) {
           $role = 0;   // archived user whose role was deleted: role_id becomes NULL
@@ -660,7 +661,7 @@ class LegacyImportService
       $last    = (int) ($cursor['last'] ?? 0);
       $max     = $cursor['max'] ?? $this->scalar($src, 'SELECT COALESCE(MAX(id), 0) FROM `' . $p . $table . '`');
       do {
-        $page = $src->query('SELECT * FROM `' . $p . $table . "` WHERE id > $last ORDER BY id LIMIT 200")->fetchAll();
+        $page = Db::query($src, 'SELECT * FROM `' . $p . $table . "` WHERE id > $last ORDER BY id LIMIT 200")->fetchAll();
         $rows = [];
         foreach ($page as $r) {
           $last = (int) $r['id'];
@@ -714,7 +715,7 @@ class LegacyImportService
     $last   = (int) ($cursor['last'] ?? 0);
     $max    = $cursor['max'] ?? $this->scalar($src, 'SELECT COALESCE(MAX(id), 0) FROM `' . $p . 'months`');
     do {
-      $page = $src->query('SELECT * FROM `' . $p . "months` WHERE id > $last ORDER BY id LIMIT 200")->fetchAll();
+      $page = Db::query($src, 'SELECT * FROM `' . $p . "months` WHERE id > $last ORDER BY id LIMIT 200")->fetchAll();
       $rows = [];
       foreach ($page as $r) {
         $last = (int) $r['id'];
@@ -925,7 +926,7 @@ class LegacyImportService
   }
 
   private function scalar(PDO $db, string $sql): int {
-    return (int) $db->query($sql)->fetchColumn();
+    return (int) Db::query($db, $sql)->fetchColumn();
   }
 
   /**
@@ -933,7 +934,7 @@ class LegacyImportService
    */
   private function tableSet(PDO $db): array {
     $set = [];
-    foreach ($db->query('SELECT table_name AS n FROM information_schema.tables WHERE table_schema = DATABASE()') as $row) {
+    foreach (Db::query($db, 'SELECT table_name AS n FROM information_schema.tables WHERE table_schema = DATABASE()') as $row) {
       $set[strtolower((string) $row['n'])] = true;
     }
     return $set;
@@ -967,7 +968,7 @@ class LegacyImportService
    */
   private function has(string $table, int $id): bool {
     if (!isset($this->idSets[$table])) {
-      $this->idSets[$table] = array_fill_keys(array_map('intval', $this->target->query('SELECT id FROM ' . $this->t($table))->fetchAll(PDO::FETCH_COLUMN)), true);
+      $this->idSets[$table] = array_fill_keys(array_map('intval', Db::query($this->target, 'SELECT id FROM ' . $this->t($table))->fetchAll(PDO::FETCH_COLUMN)), true);
     }
     return isset($this->idSets[$table][$id]);
   }
@@ -1026,7 +1027,7 @@ class LegacyImportService
    */
   private function copyAll(PDO $src, string $srcTable, string $dest, array $columns, callable $map, bool $newest = false): void {
     $rows = [];
-    foreach ($src->query('SELECT * FROM `' . $srcTable . '` ORDER BY id') as $r) {
+    foreach (Db::query($src, 'SELECT * FROM `' . $srcTable . '` ORDER BY id') as $r) {
       $values = $map($r);
       if ($values !== null) {
         $rows[] = $values;
@@ -1050,7 +1051,7 @@ class LegacyImportService
     $cursor['max'] ??= $this->scalar($src, 'SELECT COALESCE(MAX(id), 0) FROM `' . $srcTable . '`');
     $suffix       = $newest ? $this->newestSuffix($columns) : '';
     do {
-      $page = $src->query('SELECT * FROM `' . $srcTable . "` WHERE id > $last ORDER BY id LIMIT " . self::PAGE_SIZE)->fetchAll();
+      $page = Db::query($src, 'SELECT * FROM `' . $srcTable . "` WHERE id > $last ORDER BY id LIMIT " . self::PAGE_SIZE)->fetchAll();
       $rows = [];
       foreach ($page as $r) {
         $last   = (int) $r['id'];

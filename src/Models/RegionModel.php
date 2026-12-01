@@ -19,6 +19,8 @@ use PDO;
  */
 class RegionModel
 {
+  use CachedRows;
+
   public string $id          = '';
   public string $name        = '';
   public string $description = '';
@@ -182,10 +184,8 @@ class RegionModel
    * @return bool Query result
    */
   public function getById(string|int $id): bool {
-    $query = $this->db->prepare("SELECT * FROM {$this->table} WHERE id = :id");
-    $query->bindParam(':id', $id, PDO::PARAM_STR);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       $this->id          = (string) $row['id'];
       $this->name        = (string) $row['name'];
       $this->description = (string) $row['description'];
@@ -245,10 +245,8 @@ class RegionModel
     if (isset($this->nameCache[$id])) {
       return $this->nameCache[$id];
     }
-    $query = $this->db->prepare("SELECT name FROM {$this->table} WHERE id = :id");
-    $query->bindParam(':id', $id, PDO::PARAM_STR);
-    $result = $query->execute();
-    if ($result && ($row = $query->fetch())) {
+    $row = $this->cachedRow($id);
+    if ($row !== null) {
       $this->nameCache[$id] = (string) $row['name'];
       return (string) $row['name'];
     }

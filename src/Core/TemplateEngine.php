@@ -74,7 +74,13 @@ class TemplateEngine
       $template .= '.twig';
     }
 
-    return $this->twig->render($template, $data);
+    if (!Profiler::enabled()) {
+      return $this->twig->render($template, $data);
+    }
+    $start = microtime(true);
+    $html  = $this->twig->render($template, $data);
+    Profiler::recordRender((microtime(true) - $start) * 1000);
+    return $html;
   }
 
   //---------------------------------------------------------------------------

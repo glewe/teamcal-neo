@@ -27,7 +27,7 @@ use PDO;
  */
 class AbsenceDayModel
 {
-  private ?PDO   $db            = null;
+  private PDO    $db;
   private string $table         = '';
   private string $archiveTable  = '';
   private string $usersTable    = '';
@@ -78,11 +78,8 @@ class AbsenceDayModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->usersTable . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->usersTable, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -202,12 +199,37 @@ class AbsenceDayModel
    * @return array<int, int> [day => absenceId]
    */
   public function getMonthMap(string $username, string $year, string|int $month): array {
-    $daysInMonth = (int) date('t', strtotime(self::toDate($year, $month, 1)));
+    $daysInMonth = (int) date('t', (int) strtotime(self::toDate($year, $month, 1)));
     $map         = array_fill(1, $daysInMonth, 0);
 
     $userId = $this->resolveUserId($username);
     if ($userId === null) {
       return $map;
+    }
+
+    // On the application connection the user's whole year is read once per
+    // request (the year view, the calendar editor and the statistics ask for
+    // many months); any write clears it.
+    $db = $this->db;
+    if ($db instanceof \App\Core\AppPdo) {
+      $this->loadYearOfAllUsersIfListed($userId, $year);
+      $yearMap = $db->cache->remember(
+        'absyear:' . $this->table . ':' . $userId . ':' . $year,
+        function () use ($db, $userId, $year): array {
+          if ($db->cache->get('absyear:' . $this->table . ':all:' . $year) === true) {
+            return []; // the whole year of all users is loaded and this user has no absence in it
+          }
+          $query = $this->db->prepare('SELECT day, absence_id FROM ' . $this->table . ' WHERE user_id = :user_id AND day BETWEEN :start AND :end');
+          $query->execute([':user_id' => $userId, ':start' => self::toDate($year, 1, 1), ':end' => self::toDate($year, 12, 31)]);
+          $months = [];
+          while ($row = $query->fetch()) {
+            $day = (string) $row['day'];
+            $months[(int) substr($day, 5, 2)][(int) substr($day, 8, 2)] = (int) $row['absence_id'];
+          }
+          return $months;
+        }
+      );
+      return array_replace($map, $yearMap[(int) $month] ?? []);
     }
 
     $start = self::toDate($year, $month, 1);
@@ -222,6 +244,193 @@ class AbsenceDayModel
       $map[$day]  = (int) $row['absence_id'];
     }
     return $map;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Gets a whole month's absence assignments for many users with one query
+   * per 500 users, as [userId => [day => absenceId]] with every day of the
+   * month present (0 where nothing is assigned). The set-based form of
+   * getMonthMap() for the calendar views.
+   *
+   * @param array<int, int> $userIds Users (tcneo_users.id)
+   * @param string          $year    Year (YYYY)
+   * @param string|int      $month   Month
+   *
+   * @return array<int, array<int, int>> [userId => [day => absenceId]]
+   */
+  public function getMonthMaps(array $userIds, string $year, string|int $month): array {
+    $daysInMonth = (int) date('t', (int) strtotime(self::toDate($year, $month, 1)));
+    $empty       = array_fill(1, $daysInMonth, 0);
+    $userIds     = array_values(array_unique(array_map('intval', $userIds)));
+    $maps        = array_fill_keys($userIds, $empty);
+    $start       = self::toDate($year, $month, 1);
+    $end         = self::toDate($year, $month, $daysInMonth);
+    foreach (array_chunk($userIds, 500) as $chunk) {
+      $query = $this->db->prepare(
+        'SELECT user_id, day, absence_id FROM ' . $this->table
+        . ' WHERE user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND day BETWEEN ? AND ?'
+      );
+      $query->execute([...$chunk, $start, $end]);
+      while ($row = $query->fetch()) {
+        $maps[(int) $row['user_id']][(int) substr((string) $row['day'], 8, 2)] = (int) $row['absence_id'];
+      }
+    }
+    return $maps;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Counts the absence days of many users in a date range with one query per
+   * 500 users, as [userId => [absenceId => count]]. On the application
+   * connection the result is also kept in the request cache, so that
+   * countAbsence() answers for these users and this range without a query;
+   * users whose counts are still cached are not read again.
+   *
+   * @param array<int, int> $userIds  Users (tcneo_users.id)
+   * @param string          $startYmd Range start, YYYYMMDD (or YYYY-MM-DD)
+   * @param string          $endYmd   Range end, YYYYMMDD (or YYYY-MM-DD)
+   *
+   * @return array<int, array<int, int>> [userId => [absenceId => count]]
+   */
+  public function countByUser(array $userIds, string $startYmd, string $endYmd): array {
+    $start   = self::ymdToDate($startYmd);
+    $end     = self::ymdToDate($endYmd);
+    $userIds = array_values(array_unique(array_map('intval', $userIds)));
+    $isApp   = $this->db instanceof \App\Core\AppPdo;
+    $cached  = $isApp ? (array) $this->db->cache->get($this->countCacheKey($start, $end), []) : [];
+    $allDone = $isApp && $this->db->cache->get($this->countCacheKey($start, $end) . ':all') === true;
+    $missing = $allDone ? [] : array_values(array_filter($userIds, fn(int $id) => !isset($cached[$id])));
+    $counts  = array_fill_keys($missing, []);
+    foreach (array_chunk($missing, 500) as $chunk) {
+      $query = $this->db->prepare(
+        'SELECT user_id, absence_id, COUNT(*) AS cnt FROM ' . $this->table
+        . ' WHERE user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND day BETWEEN ? AND ?'
+        . ' GROUP BY user_id, absence_id'
+      );
+      $query->execute([...$chunk, $start, $end]);
+      while ($row = $query->fetch()) {
+        $counts[(int) $row['user_id']][(int) $row['absence_id']] = (int) $row['cnt'];
+      }
+    }
+    if ($isApp && $counts !== []) {
+      $cached = array_replace($cached, $counts);
+      $this->db->cache->set($this->countCacheKey($start, $end), $cached);
+    }
+    $all = array_replace(array_fill_keys($userIds, []), $cached, $counts);
+    return array_intersect_key($all, array_flip($userIds));
+  }
+
+  //---------------------------------------------------------------------------
+  private function countCacheKey(string $start, string $end): string {
+    return 'adcount:' . $this->table . ':' . $start . ':' . $end;
+  }
+
+  /**
+   * After this many different users were counted one by one for the same
+   * range in a request, countAbsence() counts the range for all users at once.
+   */
+  private const COUNT_ALL_AFTER_USERS = 3;
+
+  //---------------------------------------------------------------------------
+  /**
+   * A count from the request cache (application connection only), or null
+   * when it has to be queried.
+   *
+   * The counts come from countByUser() or countAllUsers(). Pages that count
+   * per user in loops (statistics, remainder, absence summaries of many users)
+   * used to run one COUNT per user, absence type and period. So when a range
+   * is asked for the third different user, this counts the whole range for
+   * all users with one GROUP BY and answers every further count from that.
+   * Pages about one user never reach that point and keep their single counts.
+   *
+   * @param int    $userId    User
+   * @param int    $absenceId Absence type
+   * @param string $start     Range start (Y-m-d)
+   * @param string $end       Range end (Y-m-d)
+   */
+  private function cachedCount(int $userId, int $absenceId, string $start, string $end): ?int {
+    /** @var \App\Core\AppPdo $db */
+    $db     = $this->db;
+    $key    = $this->countCacheKey($start, $end);
+    $counts = (array) $db->cache->get($key, []);
+    if (isset($counts[$userId])) {
+      return (int) ($counts[$userId][$absenceId] ?? 0);
+    }
+    if ($db->cache->get($key . ':all') === true) {
+      return 0; // the whole range is counted and this user has no absence in it
+    }
+    $askedFor          = (array) $db->cache->get($key . ':asked', []);
+    $askedFor[$userId] = true;
+    $db->cache->set($key . ':asked', $askedFor);
+    if (count($askedFor) < self::COUNT_ALL_AFTER_USERS) {
+      return null;
+    }
+    $counts = $this->countAllUsers($start, $end);
+    return (int) ($counts[$userId][$absenceId] ?? 0);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Counts the absence days of all users in a date range with one query, as
+   * [userId => [absenceId => count]] (users without absences are left out).
+   * On the application connection the result is kept in the request cache
+   * for countAbsence().
+   *
+   * @param string $startYmd Range start, YYYYMMDD (or YYYY-MM-DD)
+   * @param string $endYmd   Range end, YYYYMMDD (or YYYY-MM-DD)
+   *
+   * @return array<int, array<int, int>> [userId => [absenceId => count]]
+   */
+  public function countAllUsers(string $startYmd, string $endYmd): array {
+    $start = self::ymdToDate($startYmd);
+    $end   = self::ymdToDate($endYmd);
+    $query = $this->db->prepare('SELECT user_id, absence_id, COUNT(*) AS cnt FROM ' . $this->table . ' WHERE day BETWEEN ? AND ? GROUP BY user_id, absence_id');
+    $query->execute([$start, $end]);
+    $counts = [];
+    while ($row = $query->fetch()) {
+      $counts[(int) $row['user_id']][(int) $row['absence_id']] = (int) $row['cnt'];
+    }
+    if ($this->db instanceof \App\Core\AppPdo) {
+      $key = $this->countCacheKey($start, $end);
+      $this->db->cache->set($key, $counts);
+      $this->db->cache->set($key . ':all', true);
+    }
+    return $counts;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * getMonthMap() reads a user's whole year once per request. When the third
+   * different user's year is asked for (statistics and other pages that loop
+   * over users), this reads the year of all users with one query instead.
+   * Pages about one user keep their single read.
+   */
+  private function loadYearOfAllUsersIfListed(int $userId, string $year): void {
+    /** @var \App\Core\AppPdo $db */
+    $db      = $this->db;
+    $userKey = 'absyear:' . $this->table . ':' . $userId . ':' . $year;
+    $allKey  = 'absyear:' . $this->table . ':all:' . $year;
+    if ($db->cache->has($userKey) || $db->cache->get($allKey) === true) {
+      return;
+    }
+    $asked          = (array) $db->cache->get($allKey . ':asked', []);
+    $asked[$userId] = true;
+    $db->cache->set($allKey . ':asked', $asked);
+    if (count($asked) < 3) {
+      return;
+    }
+    $query = $db->prepare('SELECT user_id, day, absence_id FROM ' . $this->table . ' WHERE day BETWEEN :start AND :end');
+    $query->execute([':start' => self::toDate($year, 1, 1), ':end' => self::toDate($year, 12, 31)]);
+    $years = [];
+    while ($row = $query->fetch()) {
+      $day = (string) $row['day'];
+      $years[(int) $row['user_id']][(int) substr($day, 5, 2)][(int) substr($day, 8, 2)] = (int) $row['absence_id'];
+    }
+    foreach ($years as $id => $months) {
+      $db->cache->set('absyear:' . $this->table . ':' . $id . ':' . $year, $months);
+    }
+    $db->cache->set($allKey, true);
   }
 
   //---------------------------------------------------------------------------
@@ -280,7 +489,7 @@ class AbsenceDayModel
     if ($userId === null) {
       return false;
     }
-    $daysInMonth = (int) date('t', strtotime(self::toDate($year, $month, 1)));
+    $daysInMonth = (int) date('t', (int) strtotime(self::toDate($year, $month, 1)));
     $start       = self::toDate($year, $month, 1);
     $end         = self::toDate($year, $month, $daysInMonth);
     $query       = $this->db->prepare(
@@ -320,6 +529,12 @@ class AbsenceDayModel
       $userId = $this->resolveUserId($username);
       if ($userId === null) {
         return 0;
+      }
+      if ($this->db instanceof \App\Core\AppPdo) {
+        $cached = $this->cachedCount($userId, (int) $absenceId, $params[':start'], $params[':end']);
+        if ($cached !== null) {
+          return $cached;
+        }
       }
       $sql              .= ' AND user_id = :user_id';
       $params[':user_id'] = $userId;

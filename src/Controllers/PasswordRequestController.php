@@ -39,7 +39,7 @@ class PasswordRequestController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -55,9 +55,18 @@ class PasswordRequestController extends BaseController
 
         if (isset($_POST['btn_request_password'])) {
           if ($pwdUsers = $this->userModel->getAllForEmail($email)) {
-            if (count($pwdUsers) === 1) {
+            if (count($pwdUsers) === 1 && $this->recentlyRequested((string) $pwdUsers[0]['username'])) {
+              // Same answer as a sent mail, but no new token or mail (no mail bombing)
+              $showAlert            = true;
+              $alertData['type']    = 'success';
+              $alertData['title']   = $this->LANG['alert_success_title'];
+              $alertData['subject'] = $this->LANG['pwdreq_title'];
+              $alertData['text']    = $this->LANG['pwdreq_alert_success'];
+              $alertData['help']    = '';
+            }
+            elseif (count($pwdUsers) === 1) {
               $token          = bin2hex(random_bytes(32));
-              $expiryDateTime = date('YmdHis', strtotime(date('YmdHis') . ' +1 day'));
+              $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
               $this->userOptionModel->save($pwdUsers[0]['username'], 'pwdToken', $token);
               $this->userOptionModel->save($pwdUsers[0]['username'], 'pwdTokenExpiry', $expiryDateTime);
               $mailError = '';
@@ -75,10 +84,20 @@ class PasswordRequestController extends BaseController
               $alertData['help'] = (empty($mailError)) ? '' : $this->LANG['contact_administrator'];
             }
             else {
-              if (isset($_POST['opt_user'])) {
-                $pwdUser        = $this->userModel->findByName($_POST['opt_user']);
+              // The chosen account must be one of the accounts of this e-mail address
+              $chosen = (string) ($_POST['opt_user'] ?? '');
+              if ($chosen !== '' && in_array($chosen, array_column($pwdUsers, 'username'), true) && $this->recentlyRequested($chosen)) {
+                $showAlert            = true;
+                $alertData['type']    = 'success';
+                $alertData['title']   = $this->LANG['alert_success_title'];
+                $alertData['subject'] = $this->LANG['pwdreq_title'];
+                $alertData['text']    = $this->LANG['pwdreq_alert_success'];
+                $alertData['help']    = '';
+              }
+              elseif ($chosen !== '' && in_array($chosen, array_column($pwdUsers, 'username'), true)) {
+                $pwdUser        = $this->userModel->findByName($chosen);
                 $token          = bin2hex(random_bytes(32));
-                $expiryDateTime = date('YmdHis', strtotime(date('YmdHis') . ' +1 day'));
+                $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
                 $this->userOptionModel->save($this->userModel->username, 'pwdToken', $token);
                 $this->userOptionModel->save($this->userModel->username, 'pwdTokenExpiry', $expiryDateTime);
                 $mailError = '';
@@ -131,5 +150,27 @@ class PasswordRequestController extends BaseController
     }
 
     $this->render('passwordrequest', $viewData);
+  }
+
+  /** Minimum time between two reset mails for the same account. */
+  private const REQUEST_INTERVAL = 300;
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether a reset token was issued for the account in the last few minutes.
+   *
+   * The token expires one day after it was issued (see above), so the issue
+   * time is the expiry minus one day. Repeated requests within the interval
+   * send no further mail, so the form cannot be used to flood a mailbox.
+   *
+   * @param string $username Account
+   */
+  private function recentlyRequested(string $username): bool {
+    $expiry = $this->userOptionModel->read($username, 'pwdTokenExpiry');
+    if (!$expiry || !preg_match('/^\d{14}$/', $expiry)) {
+      return false;
+    }
+    $issued = strtotime($expiry . ' -1 day');
+    return $issued !== false && (time() - $issued) < self::REQUEST_INTERVAL;
   }
 }

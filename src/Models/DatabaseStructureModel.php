@@ -133,7 +133,7 @@ class DatabaseStructureModel
           $findings[] = [
             'kind'   => 'missing_column',
             'table'  => $fullName,
-            'column' => $col['name'],
+            'column' => (string) $col['name'],
           ];
         }
       }
@@ -143,7 +143,7 @@ class DatabaseStructureModel
           $findings[] = [
             'kind'  => 'missing_index',
             'table' => $fullName,
-            'index' => $idx['name'],
+            'index' => (string) $idx['name'],
           ];
         }
       }
@@ -159,13 +159,13 @@ class DatabaseStructureModel
       $liveFks     = $tableExists ? $this->liveConstraintNames($fullName, 'FOREIGN KEY') : [];
       foreach ($tableDef['foreign_keys'] ?? [] as $fk) {
         if (!in_array($fk['name'], $liveFks, true)) {
-          $findings[] = ['kind' => 'missing_foreign_key', 'table' => $fullName, 'constraint' => $fk['name']];
+          $findings[] = ['kind' => 'missing_foreign_key', 'table' => $fullName, 'constraint' => (string) $fk['name']];
         }
       }
       $liveChecks = $tableExists ? $this->liveConstraintNames($fullName, 'CHECK') : [];
       foreach ($tableDef['checks'] ?? [] as $chk) {
         if (!in_array($chk['name'], $liveChecks, true)) {
-          $findings[] = ['kind' => 'missing_check', 'table' => $fullName, 'constraint' => $chk['name']];
+          $findings[] = ['kind' => 'missing_check', 'table' => $fullName, 'constraint' => (string) $chk['name']];
         }
       }
     }
@@ -183,6 +183,7 @@ class DatabaseStructureModel
         $liveByLower[strtolower($n)] = $n;
       }
       foreach (array_keys($manifest['config']) as $name) {
+        $name = (string) $name;
         if (in_array($name, $liveConfig, true)) {
           continue;
         }
@@ -549,7 +550,7 @@ class DatabaseStructureModel
       'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = :db'
     );
     $stmt->execute([':db' => $this->dbName]);
-    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
   }
 
   //---------------------------------------------------------------------------
@@ -565,7 +566,7 @@ class DatabaseStructureModel
       'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = :db AND TABLE_NAME = :t'
     );
     $stmt->execute([':db' => $this->dbName, ':t' => $table]);
-    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
   }
 
   //---------------------------------------------------------------------------
@@ -582,7 +583,7 @@ class DatabaseStructureModel
       'SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = :db AND TABLE_NAME = :t'
     );
     $stmt->execute([':db' => $this->dbName, ':t' => $table]);
-    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
   }
 
   //---------------------------------------------------------------------------
@@ -615,7 +616,7 @@ class DatabaseStructureModel
       'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = :db AND TABLE_NAME = :t AND CONSTRAINT_TYPE = :type'
     );
     $stmt->execute([':db' => $this->dbName, ':t' => $table, ':type' => $type]);
-    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
   }
 
   //---------------------------------------------------------------------------
@@ -627,6 +628,6 @@ class DatabaseStructureModel
   private function liveConfigNames(): array {
     $stmt = $this->db->prepare('SELECT `name` FROM `' . $this->configTable . '`');
     $stmt->execute();
-    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN)));
   }
 }

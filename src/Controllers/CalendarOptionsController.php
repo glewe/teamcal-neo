@@ -57,7 +57,7 @@ class CalendarOptionsController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST) && isset($_POST['btn_apply'])) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -76,9 +76,9 @@ class CalendarOptionsController extends BaseController
 
       if (!$inputError) {
         $newConfig                      = [];
-        $newConfig["todayBorderColor"]  = ltrim(sanitize($_POST['txt_todayBorderColor']), '#');
+        $newConfig["todayBorderColor"]  = ltrim(sanitizeParam($_POST['txt_todayBorderColor']), '#');
         $newConfig["todayBorderSize"]   = intval($_POST['txt_todayBorderSize']);
-        $newConfig["pastDayColor"]      = ltrim(sanitize($_POST['txt_pastDayColor']), '#');
+        $newConfig["pastDayColor"]      = ltrim(sanitizeParam($_POST['txt_pastDayColor']), '#');
         $newConfig["showWeekNumbers"]   = (isset($_POST['chk_showWeekNumbers']) && $_POST['chk_showWeekNumbers']) ? "1" : "0";
         $newConfig["repeatHeaderCount"] = intval($_POST['txt_repeatHeaderCount']);
         $newConfig["usersPerPage"]      = intval($_POST['txt_usersPerPage']);
@@ -104,7 +104,7 @@ class CalendarOptionsController extends BaseController
         }
 
         $newConfig["regionalHolidays"]      = (isset($_POST['chk_regionalHolidays']) && $_POST['chk_regionalHolidays']) ? "1" : "0";
-        $newConfig["regionalHolidaysColor"] = ltrim(sanitize($_POST['txt_regionalHolidaysColor']), '#');
+        $newConfig["regionalHolidaysColor"] = ltrim(sanitizeParam($_POST['txt_regionalHolidaysColor']), '#');
         $newConfig["sortByOrderKey"]        = (isset($_POST['chk_sortByOrderKey']) && $_POST['chk_sortByOrderKey']) ? "1" : "0";
 
         $newConfig["hideDaynotes"]            = (isset($_POST['chk_hideDaynotes']) && $_POST['chk_hideDaynotes']) ? "1" : "0";
@@ -145,8 +145,8 @@ class CalendarOptionsController extends BaseController
 
         $newConfig["includeSummary"]           = (isset($_POST['chk_includeSummary']) && $_POST['chk_includeSummary']) ? "1" : "0";
         $newConfig["showSummary"]              = (isset($_POST['chk_showSummary']) && $_POST['chk_showSummary']) ? "1" : "0";
-        $newConfig["summaryAbsenceTextColor"]  = ltrim(sanitize($_POST['txt_summaryAbsenceTextColor']), '#');
-        $newConfig["summaryPresenceTextColor"] = ltrim(sanitize($_POST['txt_summaryPresenceTextColor']), '#');
+        $newConfig["summaryAbsenceTextColor"]  = ltrim(sanitizeParam($_POST['txt_summaryAbsenceTextColor']), '#');
+        $newConfig["summaryPresenceTextColor"] = ltrim(sanitizeParam($_POST['txt_summaryPresenceTextColor']), '#');
 
         $this->configModel->saveBatch($newConfig);
         $this->_instances['allConfig'] = array_merge($this->allConfig, $newConfig);

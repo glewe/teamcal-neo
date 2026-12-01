@@ -36,6 +36,10 @@ class LogController extends BaseController
       return;
     }
 
+    if (isset($_GET['method']) && $_GET['method'] === 'events') {
+      $this->eventsJson(); // sends the JSON and exits
+    }
+
     // Check License
     $alertData        = [];
     $showAlert        = false;
@@ -57,7 +61,7 @@ class LogController extends BaseController
     $eventsPerPage = 50;
     $currentPage   = 1;
     if (isset($_GET['page'])) {
-      $currentPage = intval(sanitize($_GET['page']));
+      $currentPage = intval(sanitizeParam($_GET['page']));
     }
 
     $logToday = dateInfo(date("Y"), date("m"), date("d"));
@@ -91,7 +95,7 @@ class LogController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -124,38 +128,24 @@ class LogController extends BaseController
     $periodTo   = $this->allConfig['logto'];
     $logPeriod  = $this->allConfig['logperiod'];
 
-    $logType = '%';
-    if (isset($this->allConfig['logtype']) && $this->allConfig['logtype'] != '') {
-      $logType = $this->allConfig['logtype'];
+    $filter  = $this->eventFilter();
+    $logType = $filter['type'];
+
+    // Show the saved search terms in the filter fields
+    if ($viewData['logSearchUser'] === '') {
+      $viewData['logSearchUser'] = trim($filter['user'], '%');
+    }
+    if ($viewData['logSearchEvent'] === '') {
+      $viewData['logSearchEvent'] = trim($filter['event'], '%');
     }
 
-    $logSearchUser = '%';
-    if (isset($this->allConfig['logsearchuser']) && $this->allConfig['logsearchuser'] != '') {
-      $logSearchUser = '%';
-    }
-
-    $logSearchEvent = '%';
-    if (isset($this->allConfig['logsearchevent']) && $this->allConfig['logsearchevent'] != '') {
-      $logSearchEvent = '%';
-    }
-
-    $events = $this->logModel->read($sort, $periodFrom, $periodTo, $logType, $logSearchUser, $logSearchEvent);
-
-    $viewData['events'] = [];
-    if (count($events)) {
-      foreach ($events as $event) {
-        if ($this->allConfig['logfilter' . substr($event['type'], 3)]) {
-          $viewData['events'][] = $event;
-        }
-      }
-    }
-
+    // The events themselves are loaded page by page by the table (eventsJson())
     $viewData['types']         = $logtypes;
     $viewData['logperiod']     = $logPeriod;
     $viewData['logfrom']       = substr($periodFrom, 0, 10);
     $viewData['logto']         = substr($periodTo, 0, 10);
     $viewData['logtype']       = $logType;
-    $viewData['numEvents']     = count($viewData['events']);
+    $viewData['numEvents']     = $this->logModel->countEvents($filter, $this->shownTypes());
     $viewData['eventsPerPage'] = $eventsPerPage;
     $viewData['sort']          = $sort;
     if ($viewData['numEvents']) {
@@ -286,14 +276,21 @@ class LogController extends BaseController
 
     $refreshBatchConfigs["logtype"] = $_POST['sel_logType'];
 
+    // An empty search field clears that search
     if (isset($_POST['txt_logSearchUser']) && strlen($_POST['txt_logSearchUser'])) {
-      $viewData['logSearchUser']            = sanitize($_POST['txt_logSearchUser']);
+      $viewData['logSearchUser']            = sanitizeParam($_POST['txt_logSearchUser']);
       $refreshBatchConfigs["logsearchuser"] = '%' . $viewData['logSearchUser'] . '%';
+    }
+    else {
+      $refreshBatchConfigs["logsearchuser"] = '%';
     }
 
     if (isset($_POST['txt_logSearchEvent']) && strlen($_POST['txt_logSearchEvent'])) {
-      $viewData['logSearchEvent']            = sanitize($_POST['txt_logSearchEvent']);
+      $viewData['logSearchEvent']            = sanitizeParam($_POST['txt_logSearchEvent']);
       $refreshBatchConfigs["logsearchevent"] = '%' . $viewData['logSearchEvent'] . '%';
+    }
+    else {
+      $refreshBatchConfigs["logsearchevent"] = '%';
     }
 
     $this->configModel->saveBatch($refreshBatchConfigs);
@@ -446,8 +443,8 @@ class LogController extends BaseController
         break;
       case 'last_week':
         // This Week: from Monday to Sunday
-        $statsFrom = date('Y-m-d', strtotime('monday this week')) . ' 00:00:00';
-        $statsTo = date('Y-m-d', strtotime('sunday this week')) . ' 23:59:59';
+        $statsFrom = date('Y-m-d', (int) strtotime('monday this week')) . ' 00:00:00';
+        $statsTo = date('Y-m-d', (int) strtotime('sunday this week')) . ' 23:59:59';
         break;
       case 'last_month':
         // This Month: from 1st to last day of current month
@@ -472,8 +469,8 @@ class LogController extends BaseController
         break;
       default:
         // Default to This Week
-        $statsFrom = date('Y-m-d', strtotime('monday this week')) . ' 00:00:00';
-        $statsTo = date('Y-m-d', strtotime('sunday this week')) . ' 23:59:59';
+        $statsFrom = date('Y-m-d', (int) strtotime('monday this week')) . ' 00:00:00';
+        $statsTo = date('Y-m-d', (int) strtotime('sunday this week')) . ' 23:59:59';
     }
 
     return ['from' => $statsFrom, 'to' => $statsTo, 'granularity' => $granularity];
@@ -486,14 +483,109 @@ class LogController extends BaseController
    * @return void
    */
   private function handleAjaxStats(): void {
-    $statsTimeframe = sanitize($_POST['timeframe'] ?? 'last_week');
-    $statsTypes     = (isset($_POST['types']) && is_array($_POST['types'])) ? sanitize($_POST['types']) : [];
+    $statsTimeframe = sanitizeParam($_POST['timeframe'] ?? 'last_week');
+    $statsTypes     = [];
+    if (isset($_POST['types']) && is_array($_POST['types'])) {
+      foreach ($_POST['types'] as $type) {
+        $statsTypes[] = sanitizeParam($type);
+      }
+    }
 
     $statsRange = $this->getStatsRange($statsTimeframe);
     $statsData = $this->logModel->getStatistics($statsRange['from'], $statsRange['to'], $statsTypes, $statsRange['granularity']);
 
     header('Content-Type: application/json');
     echo json_encode($statsData);
+    exit;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The saved log filter (period, type, user and event search) as LIKE
+   * patterns for LogModel.
+   *
+   * @return array{from: string, to: string, type: string, user: string, event: string}
+   */
+  private function eventFilter(): array {
+    $value = fn(string $name): string => (isset($this->allConfig[$name]) && $this->allConfig[$name] != '') ? (string) $this->allConfig[$name] : '%';
+    return [
+      'from'  => (string) $this->allConfig['logfrom'],
+      'to'    => (string) $this->allConfig['logto'],
+      'type'  => $value('logtype'),
+      'user'  => $value('logsearchuser'),
+      'event' => $value('logsearchevent'),
+    ];
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The log types the settings tab marks as shown ("Show" checked), as
+   * stored in the type column (e.g. 'logUser').
+   *
+   * @return string[]
+   */
+  private function shownTypes(): array {
+    $types = [];
+    foreach ($this->allConfig as $name => $shown) {
+      if (str_starts_with((string) $name, 'logfilter') && $shown) {
+        $types[] = 'log' . substr((string) $name, strlen('logfilter'));
+      }
+    }
+    return $types;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Server-side data for the log table (DataTables "serverSide" protocol):
+   * one page of events with the table's search and order, so the page no
+   * longer loads and renders the whole log.
+   *
+   * @return never
+   */
+  private function eventsJson(): never {
+    $sort    = (isset($_GET['sort']) && strtoupper((string) $_GET['sort']) === 'ASC') ? 'ASC' : 'DESC';
+    $start   = max(0, (int) ($_GET['start'] ?? 0));
+    $length  = (int) ($_GET['length'] ?? 50);
+    $length  = $length > 0 ? min($length, 1000) : 50;
+    $search  = trim((string) ($_GET['search']['value'] ?? ''));
+    $column  = (int) ($_GET['order'][0]['column'] ?? 0);
+    $dir     = strtoupper((string) ($_GET['order'][0]['dir'] ?? 'asc')) === 'DESC' ? 'DESC' : 'ASC';
+    $columns = [0 => 'timestamp', 1 => 'timestamp', 2 => 'type', 3 => 'user', 4 => 'ip', 5 => 'event'];
+    $orderBy = $columns[$column] ?? 'timestamp';
+    // Column 0 (#) numbers the events in the log's own order (newest first, or oldest first with sort=ASC)
+    if ($column === 0) {
+      $dir = $dir === 'ASC' ? $sort : ($sort === 'ASC' ? 'DESC' : 'ASC');
+    }
+
+    $filter   = $this->eventFilter();
+    $types    = $this->shownTypes();
+    $total    = $this->logModel->countEvents($filter, $types);
+    $filtered = $search === '' ? $total : $this->logModel->countEvents($filter, $types, $search);
+    $events   = $this->logModel->readEvents($filter, $types, $search, $orderBy, $dir, $start, $length);
+
+    $e    = fn(mixed $s): string => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $rows = [];
+    foreach ($events as $i => $event) {
+      $typeKey = substr((string) $event['type'], 3);
+      $number  = ($column === 0 && $dir !== $sort) ? $filtered - $start - $i : $start + $i + 1;
+      $rows[]  = [
+        'n'     => $number,
+        'when'  => $e($event['timestamp']),
+        'type'  => $e($typeKey),
+        'user'  => '<a style="color: inherit;" href="index.php?action=viewprofile&amp;profile=' . $e($event['user']) . '" target="_blank">' . $e($event['user']) . '</a>',
+        'ip'    => $e($event['ip']),
+        'event' => (string) $event['event'], // stored as HTML, shown as before (|raw)
+        'color' => $e($this->allConfig['logcolor' . $typeKey] ?? ''),
+      ];
+    }
+
+    header('Content-Type: application/json');
+    echo json_encode([
+      'draw'            => (int) ($_GET['draw'] ?? 0),
+      'recordsTotal'    => $total,
+      'recordsFiltered' => $filtered,
+      'data'            => $rows,
+    ]);
     exit;
   }
 }

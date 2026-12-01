@@ -26,7 +26,7 @@ class LogModel
   public string  $user      = '';
   public string  $event     = '';
 
-  private ?PDO         $db    = null;
+  private PDO          $db;
   private string       $table = '';
   private ?ConfigModel $configModel     = null;
 
@@ -88,6 +88,7 @@ class LogModel
    */
   public function read(string $sort = 'DESC', string $from = '', string $to = '', string $logtype = '%', string $logsearchuser = '%', string $logsearchevent = '%'): array {
     $records = array();
+    $sort    = strtoupper($sort) === 'ASC' ? 'ASC' : 'DESC';
     $query   = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE (timestamp >= :from AND timestamp <= :to AND type LIKE :type AND user LIKE :user AND event LIKE :event) ORDER BY timestamp ' . $sort);
     $query->bindParam(':from', $from);
     $query->bindParam(':to', $to);
@@ -103,6 +104,75 @@ class LogModel
 
   //---------------------------------------------------------------------------
   /**
+   * Counts the records that match a filter (and an optional search term).
+   *
+   * @param array{from: string, to: string, type: string, user: string, event: string} $filter LIKE patterns as for read()
+   * @param string[] $types  Types shown (e.g. 'logUser'); records of other types are left out
+   * @param string   $search Text to find in any column, '' for none
+   *
+   * @return int
+   */
+  public function countEvents(array $filter, array $types, string $search = ''): int {
+    [$where, $params] = $this->eventsWhere($filter, $types, $search);
+    $query            = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE ' . $where);
+    $query->execute($params);
+    return (int) $query->fetchColumn();
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Reads one page of the records that match a filter, for the log page's
+   * server-side table.
+   *
+   * @param array{from: string, to: string, type: string, user: string, event: string} $filter LIKE patterns as for read()
+   * @param string[] $types   Types shown (e.g. 'logUser')
+   * @param string   $search  Text to find in any column, '' for none
+   * @param string   $orderBy Column: timestamp, type, user, ip or event
+   * @param string   $dir     ASC or DESC
+   * @param int      $offset  First record (0-based)
+   * @param int      $limit   Number of records
+   *
+   * @return array<int, array<string, mixed>>
+   */
+  public function readEvents(array $filter, array $types, string $search, string $orderBy, string $dir, int $offset, int $limit): array {
+    if (!in_array($orderBy, ['timestamp', 'type', 'user', 'ip', 'event'], true)) {
+      $orderBy = 'timestamp';
+    }
+    $dir              = strtoupper($dir) === 'ASC' ? 'ASC' : 'DESC';
+    [$where, $params] = $this->eventsWhere($filter, $types, $search);
+    $sql              = 'SELECT * FROM ' . $this->table . ' WHERE ' . $where . ' ORDER BY `' . $orderBy . '` ' . $dir . ', id ' . $dir
+      . ' LIMIT ' . max(0, $offset) . ', ' . max(1, min(1000, $limit));
+    $query            = $this->db->prepare($sql);
+    $query->execute($params);
+    return $query->fetchAll(PDO::FETCH_ASSOC);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * WHERE clause and parameters for countEvents()/readEvents().
+   *
+   * @param array{from: string, to: string, type: string, user: string, event: string} $filter
+   * @param string[] $types
+   *
+   * @return array{0: string, 1: array<int, string>}
+   */
+  private function eventsWhere(array $filter, array $types, string $search): array {
+    if ($types === []) {
+      return ['1 = 0', []];
+    }
+    $where  = 'timestamp >= ? AND timestamp <= ? AND type LIKE ? AND user LIKE ? AND event LIKE ?'
+      . ' AND type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+    $params = [$filter['from'], $filter['to'], $filter['type'], $filter['user'], $filter['event'], ...array_values($types)];
+    if ($search !== '') {
+      $like   = '%' . addcslashes($search, '%_\\') . '%';
+      $where .= ' AND (timestamp LIKE ? OR type LIKE ? OR user LIKE ? OR ip LIKE ? OR event LIKE ?)';
+      array_push($params, $like, $like, $like, $like, $like);
+    }
+    return [$where, $params];
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Creates a log record.
    *
    * @param string $type   Log type
@@ -114,14 +184,14 @@ class LogModel
    */
   public function logEvent(string $type, string $user, string $event, string $object = ''): bool {
     global $LANG;
-    $loglang = $this->configModel->read("logLanguage");
+    $loglang = $this->configModel?->read("logLanguage") ?? '';
     if (empty($loglang)) {
       $loglang = 'english';
     }
     require_once WEBSITE_ROOT . '/src/Helpers/LanguageLoader.php';
     \App\Helpers\LanguageLoader::loadForController('log');
     $myEvent = (isset($LANG[$event]) ? $LANG[$event] : $event) . $object;
-    if ($this->configModel->read($type)) {
+    if ($this->configModel?->read($type)) {
       $ts    = date("YmdHis");
       $ip    = $this->getClientIp();
       $query = $this->db->prepare('INSERT INTO ' . $this->table . ' (type, timestamp, ip, user, event) VALUES (:type, :timestamp, :ip, :user, :event)');
@@ -168,7 +238,7 @@ class LogModel
     for ($i = 0; $i < $count; $i++) {
       $type      = $logTypes[array_rand($logTypes)];
       // NOSONAR - rand() is safe here: only used for generating non-sensitive test data
-      $timestamp = date("YmdHis", strtotime('-' . rand(0, 365) . ' days'));
+      $timestamp = date("YmdHis", (int) strtotime('-' . rand(0, 365) . ' days'));
       // NOSONAR - rand() is safe here: only used for generating non-sensitive test data
       $ip        = rand(1, 255) . '.' . rand(0, 255) . '.' . rand(0, 255) . '.' . rand(0, 255);
       $user      = $users[array_rand($users)];
@@ -274,9 +344,8 @@ class LogModel
    */
   public function getMinTimestamp(): string {
     $sql = 'SELECT MIN(timestamp) as min_ts FROM ' . $this->table;
-    $query = $this->db->query($sql);
-    $row = $query->fetch();
-    return $row['min_ts'] ?? '2004-01-01 00:00:00';
+    $row = \App\Core\Db::query($this->db, $sql)->fetch(PDO::FETCH_ASSOC);
+    return is_array($row) && $row['min_ts'] !== null ? (string) $row['min_ts'] : '2004-01-01 00:00:00';
   }
 
   //---------------------------------------------------------------------------
@@ -307,6 +376,6 @@ class LogModel
     else {
       $ipaddress = 'UNKNOWN';
     }
-    return $ipaddress;
+    return (string) $ipaddress;
   }
 }

@@ -63,7 +63,7 @@ class DatabaseController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -213,14 +213,24 @@ class DatabaseController extends BaseController
             $sqlFile = "sql/sample.sql";
           }
           $query = file_get_contents($sqlFile);
-          $this->dbModel->db->exec($query);
-          $this->logModel->logEvent("logDatabase", $this->userLoggedIn->username, "log_db_reset");
-          $showAlert            = true;
-          $alertData['type']    = 'success';
-          $alertData['title']   = $this->LANG['alert_success_title'];
-          $alertData['subject'] = $this->LANG['db_alert_reset'];
-          $alertData['text']    = $this->LANG['db_alert_reset_success'];
-          $alertData['help']    = '';
+          if ($query === false) {
+            $showAlert            = true;
+            $alertData['type']    = 'danger';
+            $alertData['title']   = $this->LANG['alert_danger_title'];
+            $alertData['subject'] = $this->LANG['db_alert_reset'];
+            $alertData['text']    = $this->LANG['db_alert_reset_fail'];
+            $alertData['help']    = '';
+          }
+          else {
+            $this->dbModel->db->exec($query);
+            $this->logModel->logEvent("logDatabase", $this->userLoggedIn->username, "log_db_reset");
+            $showAlert            = true;
+            $alertData['type']    = 'success';
+            $alertData['title']   = $this->LANG['alert_success_title'];
+            $alertData['subject'] = $this->LANG['db_alert_reset'];
+            $alertData['text']    = $this->LANG['db_alert_reset_success'];
+            $alertData['help']    = '';
+          }
         }
 
         if (isset($_SESSION)) {
@@ -319,7 +329,16 @@ class DatabaseController extends BaseController
    */
   private function handleAjaxFix(): void {
     $payload  = json_decode((string) file_get_contents('php://input'), true);
-    $findings = is_array($payload['findings'] ?? null) ? $payload['findings'] : [];
+    $raw      = is_array($payload) ? ($payload['findings'] ?? null) : null;
+    $findings = [];
+    if (is_array($raw)) {
+      foreach ($raw as $finding) {
+        if (is_array($finding)) {
+          $findings[] = $finding;
+        }
+      }
+    }
+    /** @var list<array<string, mixed>> $findings */
     try {
       $model = new DatabaseStructureModel($this->dbModel->db, $this->CONF);
       $this->respondJson(['results' => $model->apply($findings)]);
@@ -340,7 +359,7 @@ class DatabaseController extends BaseController
       WEBSITE_ROOT,
       APP_AVATAR_DIR,
       APP_UPL_DIR,
-      array_keys($manifest['config'])
+      array_map('strval', array_keys($manifest['config']))
     );
   }
 
@@ -488,7 +507,7 @@ class DatabaseController extends BaseController
       unset($_SESSION['legacy_import']);
       (new Cache(WEBSITE_ROOT . '/cache'))->flush();
       $this->logModel->logEvent('logDatabase', $this->userLoggedIn->username, 'log_db_import', $ses['source']['name']);
-      $progress['result'] = $this->formatImportResult($progress['result']);
+      $progress['result'] = $this->formatImportResult(is_array($progress['result'] ?? null) ? $progress['result'] : []);
     }
     $this->respondJson($progress);
   }

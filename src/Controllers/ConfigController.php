@@ -53,6 +53,9 @@ class ConfigController extends BaseController
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       foreach ($_POST as $key => $value) {
+        if (!is_string($value)) {
+          continue; // only text fields are trimmed and sanitized here
+        }
         $_POST[$key]   = trim($value);
         $sanitizeLater = ['txt_welcomeText', 'txt_gdprController', 'txt_gdprOfficer'];
         if (str_starts_with($key, 'txt_') && !in_array($key, $sanitizeLater)) {
@@ -60,7 +63,7 @@ class ConfigController extends BaseController
         }
       }
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -257,9 +260,9 @@ class ConfigController extends BaseController
   private function handleApply(\App\Models\LicenseModel $LIC, bool &$showAlert, array &$alertData): void {
     $newConfig                     = [];
     $newConfig["appURL"]           = filter_var($_POST['txt_appURL'], FILTER_VALIDATE_URL) ? $_POST['txt_appURL'] : "#";
-    $newConfig["appTitle"]         = sanitize($_POST['txt_appTitle']);
-    $newConfig["appDescription"]   = sanitize($_POST['txt_appDescription']);
-    $newConfig["appKeywords"]      = sanitize($_POST['txt_appKeywords']);
+    $newConfig["appTitle"]         = sanitizeParam($_POST['txt_appTitle']);
+    $newConfig["appDescription"]   = sanitizeParam($_POST['txt_appDescription']);
+    $newConfig["appKeywords"]      = sanitizeParam($_POST['txt_appKeywords']);
     $newConfig["defaultLanguage"]  = $_POST['sel_defaultLanguage'] ?? "english";
     $newConfig["logLanguage"]      = $_POST['sel_logLanguage'] ?? "english";
     $newConfig["permissionScheme"] = $_POST['sel_permissionScheme'] ?? "Default";
@@ -274,26 +277,26 @@ class ConfigController extends BaseController
       $newConfig[$settingKey] = (isset($_POST[$postKey]) && $_POST[$postKey]) ? "1" : "0";
     }
 
-    $newConfig["alertAutocloseDelay"] = sanitize($_POST['txt_alertAutocloseDelay']);
+    $newConfig["alertAutocloseDelay"] = sanitizeParam($_POST['txt_alertAutocloseDelay']);
     $newConfig["activateMessages"]    = (isset($_POST['chk_activateMessages']) && $_POST['chk_activateMessages']) ? "1" : "0";
     $newConfig["pageHelp"]            = (isset($_POST['chk_pageHelp']) && $_POST['chk_pageHelp']) ? "1" : "0";
     $newConfig["userManual"]          = strlen($_POST['txt_userManual']) ? urlencode(rtrim($_POST['txt_userManual'], '/') . '/') : '';
 
     $newConfig["emailNotifications"]       = (isset($_POST['chk_emailNotifications']) && $_POST['chk_emailNotifications']) ? "1" : "0";
     $newConfig["emailNoPastNotifications"] = (isset($_POST['chk_emailNoPastNotifications']) && $_POST['chk_emailNoPastNotifications']) ? "1" : "0";
-    $newConfig["mailFrom"]                 = sanitize($_POST['txt_mailFrom']);
-    $newConfig["mailReply"]                = validEmail($_POST['txt_mailReply']) ? sanitize($_POST['txt_mailReply']) : "noreply@teamcalneo.com";
+    $newConfig["mailFrom"]                 = sanitizeParam($_POST['txt_mailFrom']);
+    $newConfig["mailReply"]                = validEmail($_POST['txt_mailReply']) ? sanitizeParam($_POST['txt_mailReply']) : "noreply@teamcalneo.com";
     $newConfig["mailSMTP"]                 = (isset($_POST['chk_mailSMTP']) && $_POST['chk_mailSMTP']) ? "1" : "0";
-    $newConfig["mailSMTPhost"]             = sanitize($_POST['txt_mailSMTPhost']);
+    $newConfig["mailSMTPhost"]             = sanitizeParam($_POST['txt_mailSMTPhost']);
     $newConfig["mailSMTPport"]             = intval($_POST['txt_mailSMTPport']);
-    $newConfig["mailSMTPusername"]         = sanitize($_POST['txt_mailSMTPusername']);
-    $newConfig["mailSMTPpassword"]         = sanitize($_POST['txt_mailSMTPpassword']);
+    $newConfig["mailSMTPusername"]         = sanitizeParam($_POST['txt_mailSMTPusername']);
+    $newConfig["mailSMTPpassword"]         = sanitizeParam($_POST['txt_mailSMTPpassword']);
     $newConfig["mailSMTPSSL"]              = (isset($_POST['chk_mailSMTPSSL']) && $_POST['chk_mailSMTPSSL']) ? "1" : "0";
     $newConfig["mailSMTPAnonymous"]        = (isset($_POST['chk_mailSMTPAnonymous']) && $_POST['chk_mailSMTPAnonymous']) ? "1" : "0";
 
-    $newConfig["footerCopyright"]    = sanitize($_POST['txt_footerCopyright']);
-    $newConfig["footerCopyrightUrl"] = (strlen($_POST['txt_footerCopyrightUrl']) && filter_var($_POST['txt_footerCopyrightUrl'], FILTER_VALIDATE_URL)) ? sanitize($_POST['txt_footerCopyrightUrl']) : "";
-    $newConfig["footerSocialLinks"]  = sanitize($_POST['txt_footerSocialLinks']);
+    $newConfig["footerCopyright"]    = sanitizeParam($_POST['txt_footerCopyright']);
+    $newConfig["footerCopyrightUrl"] = (strlen($_POST['txt_footerCopyrightUrl']) && filter_var($_POST['txt_footerCopyrightUrl'], FILTER_VALIDATE_URL)) ? sanitizeParam($_POST['txt_footerCopyrightUrl']) : "";
+    $newConfig["footerSocialLinks"]  = sanitizeParam($_POST['txt_footerSocialLinks']);
 
     if ($_POST['opt_homepage']) {
       $newConfig["homepage"] = $_POST['opt_homepage'];
@@ -303,15 +306,15 @@ class ConfigController extends BaseController
     }
     $newConfig["welcomeText"] = sanitizeWithAllowedTags($_POST['txt_welcomeText']);
 
-    $LIC->saveKey(trim(sanitize($_POST['txt_licKey'])));
-    $newConfig["licExpiryWarning"] = strlen($_POST['txt_licExpiryWarning']) ? intval(sanitize($_POST['txt_licExpiryWarning'])) : 0;
+    $LIC->saveKey(trim(sanitizeParam($_POST['txt_licKey'])));
+    $newConfig["licExpiryWarning"] = strlen($_POST['txt_licExpiryWarning']) ? intval(sanitizeParam($_POST['txt_licExpiryWarning'])) : 0;
 
     if ($_POST['opt_pwdStrength']) {
       $newConfig["pwdStrength"] = $_POST['opt_pwdStrength'];
     }
-    $newConfig["badLogins"]      = intval(sanitize($_POST['txt_badLogins']));
-    $newConfig["gracePeriod"]    = intval(sanitize($_POST['txt_gracePeriod']));
-    $newConfig["cookieLifetime"] = intval(sanitize($_POST['txt_cookieLifetime']));
+    $newConfig["badLogins"]      = intval(sanitizeParam($_POST['txt_badLogins']));
+    $newConfig["gracePeriod"]    = intval(sanitizeParam($_POST['txt_gracePeriod']));
+    $newConfig["cookieLifetime"] = intval(sanitizeParam($_POST['txt_cookieLifetime']));
 
     if (isset($_POST['swi_disableTfa']) && $_POST['swi_disableTfa']) {
       $newConfig["disableTfa"] = "1";
@@ -364,14 +367,14 @@ class ConfigController extends BaseController
     $newConfig["jqtheme"]     = $_POST['sel_jqtheme'] ?? "smoothness";
     $newConfig["font"]        = $_POST['sel_font'] ?? "default";
 
-    $newConfig["userCustom1"] = sanitize($_POST['txt_userCustom1'] ?? '');
-    $newConfig["userCustom2"] = sanitize($_POST['txt_userCustom2'] ?? '');
-    $newConfig["userCustom3"] = sanitize($_POST['txt_userCustom3'] ?? '');
-    $newConfig["userCustom4"] = sanitize($_POST['txt_userCustom4'] ?? '');
-    $newConfig["userCustom5"] = sanitize($_POST['txt_userCustom5'] ?? '');
+    $newConfig["userCustom1"] = sanitizeParam($_POST['txt_userCustom1'] ?? '');
+    $newConfig["userCustom2"] = sanitizeParam($_POST['txt_userCustom2'] ?? '');
+    $newConfig["userCustom3"] = sanitizeParam($_POST['txt_userCustom3'] ?? '');
+    $newConfig["userCustom4"] = sanitizeParam($_POST['txt_userCustom4'] ?? '');
+    $newConfig["userCustom5"] = sanitizeParam($_POST['txt_userCustom5'] ?? '');
 
     $newConfig["gdprPolicyPage"]   = (isset($_POST['chk_gdprPolicyPage']) && $_POST['chk_gdprPolicyPage']) ? "1" : "0";
-    $newConfig["gdprOrganization"] = sanitize($_POST['txt_gdprOrganization'] ?? '');
+    $newConfig["gdprOrganization"] = sanitizeParam($_POST['txt_gdprOrganization'] ?? '');
     $newConfig["gdprController"]   = sanitizeWithAllowedTags($_POST['txt_gdprController'] ?? '');
     $newConfig["gdprOfficer"]      = sanitizeWithAllowedTags($_POST['txt_gdprOfficer'] ?? '');
 
@@ -411,7 +414,7 @@ class ConfigController extends BaseController
    */
   private function handleLicenseActivation(\App\Models\LicenseModel $LIC, bool &$showAlert, array &$alertData): void {
     $response = $LIC->activate();
-    if ($response->result == "success") {
+    if (($response->result ?? null) == "success") {
       $showAlert            = true;
       $alertData['type']    = 'success';
       $alertData['title']   = $this->LANG['alert_success_title'];
@@ -427,7 +430,7 @@ class ConfigController extends BaseController
       $alertData['type']    = 'danger';
       $alertData['title']   = $this->LANG['alert_danger_title'];
       $alertData['subject'] = $this->LANG['alert_license_subject'];
-      $alertData['text']    = $this->LANG['lic_alert_activation_fail'] . " " . $response->message;
+      $alertData['text']    = $this->LANG['lic_alert_activation_fail'] . " " . ($response->message ?? '');
       $alertData['help']    = '';
     }
   }
@@ -447,7 +450,7 @@ class ConfigController extends BaseController
    */
   private function handleLicenseRegistration(\App\Models\LicenseModel $LIC, bool &$showAlert, array &$alertData): void {
     $response = $LIC->activate();
-    if ($response->result == "success") {
+    if (($response->result ?? null) == "success") {
       $showAlert            = true;
       $alertData['type']    = 'success';
       $alertData['title']   = $this->LANG['alert_success_title'];
@@ -463,7 +466,7 @@ class ConfigController extends BaseController
       $alertData['type']    = 'danger';
       $alertData['title']   = $this->LANG['alert_danger_title'];
       $alertData['subject'] = $this->LANG['alert_license_subject'];
-      $alertData['text']    = $this->LANG['lic_alert_registration_fail'] . "<br /><i>" . $response->message . "</i>";
+      $alertData['text']    = $this->LANG['lic_alert_registration_fail'] . "<br /><i>" . ($response->message ?? '') . "</i>";
       $alertData['help']    = '';
     }
   }
@@ -483,7 +486,7 @@ class ConfigController extends BaseController
    */
   private function handleLicenseDeregistration(\App\Models\LicenseModel $LIC, bool &$showAlert, array &$alertData): void {
     $response = $LIC->deactivate();
-    if (is_object($response) && $response->result == "success") {
+    if (is_object($response) && ($response->result ?? null) == "success") {
       $showAlert            = true;
       $alertData['type']    = 'success';
       $alertData['title']   = $this->LANG['alert_success_title'];
@@ -499,7 +502,7 @@ class ConfigController extends BaseController
       $alertData['type']    = 'danger';
       $alertData['title']   = $this->LANG['alert_danger_title'];
       $alertData['subject'] = $this->LANG['alert_license_subject'];
-      $alertData['text']    = $this->LANG['lic_alert_deregistration_fail'] . "<br /><i>" . (is_object($response) ? $response->message : $response) . "</i>";
+      $alertData['text']    = $this->LANG['lic_alert_deregistration_fail'] . "<br /><i>" . (is_object($response) ? ($response->message ?? '') : (string) $response) . "</i>";
       $alertData['help']    = '';
     }
   }

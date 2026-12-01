@@ -46,7 +46,7 @@ class DaynoteModel
   public string $color        = '';
   public string $confidential = '';
 
-  private ?PDO   $db            = null;
+  private PDO    $db;
   private string $table         = '';
   private string $archive_table = '';
   private string $users_table   = '';
@@ -101,11 +101,8 @@ class DaynoteModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return 0; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -127,10 +124,7 @@ class DaynoteModel
     if (isset($this->usernameCache[$userId])) {
       return $this->usernameCache[$userId];
     }
-    $query = $this->db->prepare('SELECT username FROM ' . $this->users_table . ' WHERE id = :id');
-    $query->bindValue(':id', $userId, PDO::PARAM_INT);
-    $query->execute();
-    $username = $query->fetchColumn();
+    $username = UserLookup::usernameById($this->db, $this->users_table, $userId) ?? false;
     return $this->usernameCache[$userId] = ($username !== false ? (string) $username : '');
   }
 
@@ -243,6 +237,29 @@ class DaynoteModel
     $day      = self::toDate($yyyymmdd);
     $query    = $this->db->prepare("DELETE FROM {$this->table} WHERE day = :day AND user_id <=> :user_id AND region_id <=> :region_id");
     $query->bindParam(':day', $day);
+    $query->bindValue(':user_id', $userId, $userId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    $query->bindValue(':region_id', $regionId, $regionId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    return $query->execute();
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Deletes the daynotes of a user (or 'all') in a region and date range with
+   * one statement, like delete() for every day of the range.
+   *
+   * @param string $fromYmd  Range start (YYYYMMDD)
+   * @param string $toYmd    Range end (YYYYMMDD)
+   * @param string $username Username, or 'all' for the global notes
+   * @param string $region   Region, as for delete()
+   *
+   * @return bool Query result
+   */
+  public function deleteRange(string $fromYmd, string $toYmd, string $username, string $region = 'default'): bool {
+    $userId   = $this->resolveUserId($username);
+    $regionId = self::normalizeRegionId($region);
+    $query    = $this->db->prepare("DELETE FROM {$this->table} WHERE day BETWEEN :from AND :to AND user_id <=> :user_id AND region_id <=> :region_id");
+    $query->bindValue(':from', self::toDate($fromYmd));
+    $query->bindValue(':to', self::toDate($toYmd));
     $query->bindValue(':user_id', $userId, $userId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
     $query->bindValue(':region_id', $regionId, $regionId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
     return $query->execute();
@@ -410,21 +427,80 @@ class DaynoteModel
 
   //---------------------------------------------------------------------------
   /**
+   * Gets all daynotes of a region in a date range with one query, as
+   * [Y-m-d => [userId => note]], where userId 0 holds the global note
+   * (username 'all'). The set-based form of get() for the calendar views:
+   * when a day has several notes for the same user and region, the one with
+   * the lowest id wins, as with get().
+   *
+   * @param string $fromYmd     Range start (YYYYMMDD)
+   * @param string $toYmd       Range end (YYYYMMDD)
+   * @param string $region      Region, as for get()
+   * @param bool   $replaceCRLF Replace CRLF in the text with <br>, as for get()
+   *
+   * @return array<string, array<int, array{id: int, daynote: string, color: string, confidential: string}>>
+   */
+  public function getRangeMap(string $fromYmd, string $toYmd, string $region = 'default', bool $replaceCRLF = false): array {
+    $regionId = self::normalizeRegionId($region);
+    $query    = $this->db->prepare("SELECT id, day, user_id, daynote, color, confidential FROM {$this->table} WHERE day BETWEEN :from AND :to AND region_id <=> :region_id ORDER BY id");
+    $query->bindValue(':from', self::toDate($fromYmd));
+    $query->bindValue(':to', self::toDate($toYmd));
+    $query->bindValue(':region_id', $regionId, $regionId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+    $query->execute();
+    $map = [];
+    while ($row = $query->fetch()) {
+      $day    = (string) $row['day'];
+      $userId = $row['user_id'] !== null ? (int) $row['user_id'] : 0;
+      if (isset($map[$day][$userId])) {
+        continue;
+      }
+      $map[$day][$userId] = [
+        'id'           => (int) $row['id'],
+        'daynote'      => $replaceCRLF ? str_replace("\r\n", "<br>", (string) $row['daynote']) : (string) $row['daynote'],
+        'color'        => (string) $row['color'],
+        'confidential' => (string) $row['confidential'],
+      ];
+    }
+    return $map;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The daynotes of one user (or 'all' for the global notes) in a region and
+   * date range as [YYYYMMDD => note], with one query. Same notes as get() per
+   * day.
+   *
+   * @return array<string, array{id: int, daynote: string, color: string, confidential: string}>
+   */
+  public function getRangeForUser(string $fromYmd, string $toYmd, string $username, string $region = 'default', bool $replaceCRLF = false): array {
+    $userId = $this->resolveUserId($username);
+    if ($userId === 0) {
+      return []; // unknown user: get() finds nothing either
+    }
+    $notes = [];
+    foreach ($this->getRangeMap($fromYmd, $toYmd, $region, $replaceCRLF) as $day => $byUser) {
+      if (isset($byUser[$userId ?? 0])) {
+        $notes[self::toYyyymmdd($day)] = $byUser[$userId ?? 0];
+      }
+    }
+    return $notes;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Gets all daynotes with no region set.
    *
-   * @return array<int, array<string, mixed>>|bool Query result or false on failure
+   * @return array<int, array<string, mixed>> Records
    */
-  public function getAllRegionless(): array|bool {
+  public function getAllRegionless(): array {
     $records = [];
     $query   = $this->db->prepare("SELECT * FROM {$this->table} WHERE region_id IS NULL");
-    $result  = $query->execute();
-    if ($result) {
+    if ($query->execute()) {
       while ($row = $query->fetch()) {
         $records[] = $row;
       }
-      return $records;
     }
-    return false;
+    return $records;
   }
 
   //---------------------------------------------------------------------------

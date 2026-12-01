@@ -79,11 +79,8 @@ class AllowanceModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -101,10 +98,7 @@ class AllowanceModel
     if (isset($this->usernameCache[$userId])) {
       return $this->usernameCache[$userId];
     }
-    $query = $this->db->prepare('SELECT username FROM ' . $this->users_table . ' WHERE id = :id');
-    $query->bindValue(':id', $userId, PDO::PARAM_INT);
-    $query->execute();
-    $username = $query->fetchColumn();
+    $username = UserLookup::usernameById($this->db, $this->users_table, $userId) ?? false;
     return $this->usernameCache[$userId] = ($username !== false ? (string) $username : '');
   }
 
@@ -267,6 +261,19 @@ class AllowanceModel
    */
   public function find(string $username, string|int $absid): bool {
     $userId = $this->resolveUserId($username);
+    // Allowances preloaded for this user (cleared by any write)
+    if ($userId !== null && $this->db instanceof \App\Core\AppPdo && $this->isCached($userId)) {
+      $row = ((array) $this->db->cache->get($this->cacheKey($userId), []))[(int) $absid] ?? null;
+      if ($row === null) {
+        return false;
+      }
+      $this->id        = (int) $row['id'];
+      $this->username  = $username;
+      $this->absid     = (string) $row['absence_id'];
+      $this->carryover = (float) $row['carryover'];
+      $this->allowance = (float) $row['allowance'];
+      return true;
+    }
     $query  = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE user_id = :user_id AND absence_id = :absid');
     $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
     $query->bindParam(':absid', $absid);
@@ -280,6 +287,71 @@ class AllowanceModel
       return true;
     }
     return false;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Reads the allowance records of many users with one query and keeps them
+   * in the request cache, so later find() calls for these users need no
+   * query. Does nothing on a plain PDO.
+   *
+   * @param array<int, int> $userIds User ids
+   */
+  public function preload(array $userIds): void {
+    if (!$this->db instanceof \App\Core\AppPdo || $userIds === []) {
+      return;
+    }
+    $cache   = $this->db->cache;
+    $missing = array_values(array_filter(
+      array_unique(array_map('intval', $userIds)),
+      fn(int $id) => !$cache->has($this->cacheKey($id))
+    ));
+    foreach (array_chunk($missing, 500) as $chunk) {
+      $rows  = array_fill_keys($chunk, []);
+      $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY id');
+      $query->execute($chunk);
+      while ($row = $query->fetch()) {
+        $rows[(int) $row['user_id']][(int) $row['absence_id']] ??= $row;
+      }
+      foreach ($rows as $id => $allowances) {
+        $cache->set($this->cacheKey($id), $allowances);
+      }
+    }
+  }
+
+  //---------------------------------------------------------------------------
+  private function cacheKey(int $userId): string {
+    return 'allow:' . $this->table . ':' . $userId;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether the allowances of a user are in the request cache. When the
+   * third different user is looked up one by one in a request (lists and
+   * summaries of many users), all allowances are read with one query, so the
+   * further lookups need none. Pages about one user keep their single reads.
+   */
+  private function isCached(int $userId): bool {
+    /** @var \App\Core\AppPdo $db */
+    $db = $this->db;
+    if ($db->cache->has($this->cacheKey($userId)) || $db->cache->get('allow:' . $this->table . ':all') === true) {
+      return true;
+    }
+    $asked          = (array) $db->cache->get('allow:' . $this->table . ':asked', []);
+    $asked[$userId] = true;
+    $db->cache->set('allow:' . $this->table . ':asked', $asked);
+    if (count($asked) < 3) {
+      return false;
+    }
+    $rows = [];
+    foreach (\App\Core\Db::query($db, 'SELECT * FROM ' . $this->table . ' ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+      $rows[(int) $row['user_id']][(int) $row['absence_id']] ??= $row;
+    }
+    foreach ($rows as $id => $allowances) {
+      $db->cache->set($this->cacheKey($id), $allowances);
+    }
+    $db->cache->set('allow:' . $this->table . ':all', true);
+    return true;
   }
 
   //---------------------------------------------------------------------------

@@ -160,7 +160,7 @@ class PhpInfoController extends BaseController
             // Three-column row for arrays
             $sectionHtml .= sprintf(
               "<tr>\n<td class='fw-bold text-truncate' title='%s'>%s</td>\n<td class='text-break' title='%s'>%s</td>\n<td class='text-break' title='%s'>%s</td>\n</tr>\n",
-              htmlspecialchars($key),
+              htmlspecialchars((string) $key),
               htmlspecialchars((string) $key),
               htmlspecialchars((string) $val[0]),
               htmlspecialchars((string) $val[0]),

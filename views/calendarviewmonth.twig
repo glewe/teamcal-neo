@@ -65,13 +65,8 @@
             {% set groupHeaderShown = false %}
             {% for userRow in userRows %}
               {% if groups|length == 1 or grp.id in userRow.groups|default([]) %}
-                  {% set hideThisUser = false %}
-                  {% if hideManagers == '1' and userGroupModel.isGroupManagerOfGroup(userRow.username, grp.id) %}
-                    {% set memberships = userGroupModel.getMemberships(userRow.username) %}
-                    {% if memberships|length > 0 and (grp.id not in memberships) %}
-                      {% set hideThisUser = true %}
-                    {% endif %}
-                  {% endif %}
+                  {# hiddenIn: groups the user only manages, when "Hide Managers" is on #}
+                  {% set hideThisUser = grp.id in userRow.hiddenIn|default([]) %}
 
                   {% if not hideThisUser %}
                     {% if not groupHeaderShown %}
@@ -113,7 +108,7 @@
             {% endfor %}
           {% endfor %}
         {% else %}
-          {% for userRow in userRows %}
+          {% for userRow in userRows|filter(r => not (selectedGroup|default('') != '' and selectedGroup in r.hiddenIn|default([]))) %}
             {% if repeatHeaderCount and rowcount > repeatHeaderCount %}
               {% include 'calendarviewmonthheader.twig' with {
                 'isSplitMonth': isSplitMonth,

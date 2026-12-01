@@ -5,6 +5,7 @@ namespace App\Services;
 
 use App\Models\AbsenceDayModel;
 use App\Models\AbsenceModel;
+use App\Models\AllowanceModel;
 use App\Models\CalendarDayModel;
 use App\Models\ConfigModel;
 use App\Models\DaynoteModel;
@@ -20,6 +21,13 @@ use App\Models\UserOptionModel;
  * lookups, day styles, header daynotes, business days, and user-row day
  * data. Extracted from CalendarViewController to support per-month lazy
  * loading (PERFORMANCE_2 Step 1).
+ *
+ * Set-based since 6.1.0: the controller registers the users it will show
+ * with preloadUsers(). The builder then reads each month's absences and day
+ * notes for all of them with one query each, and their options, memberships,
+ * allowances and absence counts are preloaded into the request cache, so the
+ * number of queries no longer grows with the number of users. Users that were
+ * not registered still work, with per-user queries as before.
  *
  * @author    George Lewe <george@lewe.com>
  * @copyright Copyright (c) 2014-2026 by George Lewe
@@ -61,6 +69,16 @@ class CalendarMonthBuilderService
   /** @var array<string, string> */
   private array $userRegionCache = [];
   private ?string $loggedInRole = null;
+  private ?AllowanceModel $allowanceModel;
+
+  /** @var array<string, int> Registered users: username => id */
+  private array $userIds = [];
+  /** @var array<string, array<int, array<int, int>>> YYYYMM => [userId => [day => absenceId]] */
+  private array $absenceMaps = [];
+  /** @var array<string, array<string, array<int, array{id: int, daynote: string, color: string, confidential: string}>>> YYYYMM|region => DaynoteModel::getRangeMap() */
+  private array $daynoteMaps = [];
+  /** @var array<string, true> Ranges (from|to) whose absence counts were preloaded since the last preloadUsers() */
+  private array $countedRanges = [];
 
   //---------------------------------------------------------------------------
   /**
@@ -80,6 +98,7 @@ class CalendarMonthBuilderService
    * @param array<string, mixed>  $allConfig
    * @param array<string, mixed>  $CONF
    * @param array<string, string> $LANG
+   * @param AllowanceModel|null   $allowanceModel For preloading the allowances of the monitored absences
    */
   public function __construct(
     AbsenceModel    $absenceModel,
@@ -95,8 +114,10 @@ class CalendarMonthBuilderService
     AbsenceService  $absenceService,
     array           $allConfig,
     array           $CONF,
-    array           $LANG
+    array           $LANG,
+    ?AllowanceModel $allowanceModel = null
   ) {
+    $this->allowanceModel = $allowanceModel;
     $this->absenceModel              = $absenceModel;
     $this->absenceDayModel             = $absenceDayModel;
     $this->calendarDayModel             = $calendarDayModel;
@@ -111,6 +132,131 @@ class CalendarMonthBuilderService
     $this->allConfig      = $allConfig;
     $this->CONF           = $CONF;
     $this->LANG           = $LANG;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Registers the users the calendar will show and preloads their per-user
+   * data (user rows, options, group memberships and, when absences are
+   * monitored, allowances and the year's absence counts) with a fixed number
+   * of queries.
+   *
+   * A write clears the request cache the preloaded data lives in, so call it
+   * again after the page's own writes (saved filters and view options), with
+   * the users actually shown; the latest call decides for which users the
+   * month data is read. Calling it again is cheap: data that is still cached
+   * is not read again.
+   *
+   * @param array<int, array<string, mixed>> $users Full user rows (UserModel::getAll*())
+   * @param string                           $year  Year shown (YYYY), for the monitored absences
+   */
+  public function preloadUsers(array $users, string $year): void {
+    $this->countedRanges = [];
+    $this->userIds       = []; // the latest list wins: month data is read for the users actually shown (e.g. one page)
+    $ids                 = [];
+    foreach ($users as $usr) {
+      if (isset($usr['id'], $usr['username'])) {
+        $ids[]                                     = (int) $usr['id'];
+        $this->userIds[(string) $usr['username']] = (int) $usr['id'];
+      }
+    }
+    if ($ids === []) {
+      return;
+    }
+    $this->userModel->preload($users);
+    $this->userOptionModel->preload($ids);
+    $this->userGroupModel->preload($ids);
+    if ($this->configModel->read('monitorAbsence')) {
+      $this->allowanceModel?->preload($ids);
+      $this->preloadCounts($year . '0101', $year . '1231');
+    }
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The users who have a given absence type in a month, with one query
+   * (the set-based form of AbsenceDayModel::hasAbsence() per user).
+   *
+   * @param array<int, array<string, mixed>> $users     User rows with 'id'
+   * @param int                              $absenceId Absence type
+   * @param string                           $year      Year (YYYY)
+   * @param string                           $month     Month (MM)
+   *
+   * @return array<int, array<string, mixed>> The matching rows, in the given order
+   */
+  public function filterUsersWithAbsence(array $users, int $absenceId, string $year, string $month): array {
+    if ($absenceId <= 0 || $users === []) {
+      return []; // 0 marks a day without absence in the month maps; no row has it
+    }
+    $maps = $this->absenceDayModel->getMonthMaps(array_map(fn(array $usr) => (int) $usr['id'], $users), $year, $month);
+    return array_values(array_filter($users, fn(array $usr) => in_array($absenceId, $maps[(int) $usr['id']] ?? [], true)));
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Preloads the absence counts of the registered users for a date range, so
+   * AbsenceService::countAbsence() answers without a query.
+   */
+  private function preloadCounts(string $fromYmd, string $toYmd): void {
+    // Once per range and preloadUsers() call. The counts live in the request
+    // cache, which a write between two preloadUsers() calls clears; the next
+    // call resets this list, and countByUser() reads only what is missing.
+    $key = $fromYmd . '|' . $toYmd;
+    if (!isset($this->countedRanges[$key]) && $this->userIds !== []) {
+      $this->absenceDayModel->countByUser(array_values($this->userIds), $fromYmd, $toYmd);
+      $this->countedRanges[$key] = true;
+    }
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * A user's absences in a month as [day => absenceId], from the month map
+   * of all registered users (one query per month).
+   *
+   * @return array<int, int>
+   */
+  private function absenceMonthMap(string $username, string $year, string $month): array {
+    if (!isset($this->userIds[$username])) {
+      return $this->absenceDayModel->getMonthMap($username, $year, $month);
+    }
+    $key    = $year . $month;
+    $userId = $this->userIds[$username];
+    if (!isset($this->absenceMaps[$key])) {
+      $this->absenceMaps[$key] = $this->absenceDayModel->getMonthMaps(array_values($this->userIds), $year, $month);
+    }
+    // A user registered after the month was read (by a later preloadUsers() call)
+    return $this->absenceMaps[$key][$userId] ?? $this->absenceDayModel->getMonthMap($username, $year, $month);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The day note of a user (or 'all' for the global note) on a day in a
+   * region, from the month's notes (one query per month and region).
+   *
+   * @return array{id: int, daynote: string, color: string, confidential: string}|null
+   */
+  private function daynote(string $year, string $month, int $day, string $username, string $regionId): ?array {
+    if ($username !== 'all' && !isset($this->userIds[$username])) {
+      if (!$this->daynoteModel->get($year . $month . sprintf('%02d', $day), $username, $regionId, true)) {
+        return null;
+      }
+      return [
+        'id'           => (int) $this->daynoteModel->id,
+        'daynote'      => $this->daynoteModel->daynote,
+        'color'        => $this->daynoteModel->color,
+        'confidential' => $this->daynoteModel->confidential,
+      ];
+    }
+    $key = $year . $month . '|' . $regionId;
+    if (!isset($this->daynoteMaps[$key])) {
+      $daysInMonth             = cal_days_in_month(CAL_GREGORIAN, (int) $month, (int) $year);
+      $this->daynoteMaps[$key] = $this->daynoteModel->getRangeMap($year . $month . '01', $year . $month . sprintf('%02d', $daysInMonth), $regionId, true);
+    }
+    if ($this->daynoteMaps[$key] === []) {
+      return null;
+    }
+    $date = sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $day);
+    return $this->daynoteMaps[$key][$date][$username === 'all' ? 0 : $this->userIds[$username]] ?? null;
   }
 
   //---------------------------------------------------------------------------
@@ -171,8 +317,7 @@ class CalendarMonthBuilderService
       $vmonth['dayPresCount'] = array_fill(1, $isSplit ? 46 : 31, 0);
     }
 
-    $currDate         = date('Y-m-d');
-    $todayBorderStyle = $this->todayBorderStyle();
+    $currDate = date('Y-m-d');
 
     $mRow = [
       'editLink' => null,
@@ -199,7 +344,10 @@ class CalendarMonthBuilderService
       $mRow['editLink'] = 'index.php?action=calendaredit&month=' . $vmonth['year'] . $vmonth['month'] . '&region=' . $viewData['regionid'] . '&user=' . $username;
     }
 
-    $monthMap = $this->absenceDayModel->getMonthMap($username, (string) $vmonth['year'], (string) $vmonth['month']);
+    if ($this->allConfig['showTooltipCount']) {
+      $this->preloadTooltipCounts((string) $vmonth['year'], (string) $vmonth['month']);
+    }
+    $monthMap = $this->absenceMonthMap($username, (string) $vmonth['year'], (string) $vmonth['month']);
     $daystart = $vmonth['dayStart'] ?? 1;
     $dayend   = $vmonth['dayEnd']   ?? $vmonth['dateInfo']['daysInMonth'];
 
@@ -225,7 +373,10 @@ class CalendarMonthBuilderService
         $nextMonthYear++;
       }
 
-      $nextMonthMap = $this->absenceDayModel->getMonthMap($username, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
+      if ($this->allConfig['showTooltipCount']) {
+        $this->preloadTooltipCounts((string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
+      }
+      $nextMonthMap = $this->absenceMonthMap($username, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
 
       $nextMonthEditLink = null;
       if ($editAllowed) {
@@ -250,6 +401,16 @@ class CalendarMonthBuilderService
 
     $countedUsersPerMonth[$monthKey][$username] = true;
     return $mRow;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Preloads the month and year absence counts shown in the day tooltips.
+   */
+  private function preloadTooltipCounts(string $year, string $month): void {
+    $daysInMonth = cal_days_in_month(CAL_GREGORIAN, (int) $month, (int) $year);
+    $this->preloadCounts($year . $month . '01', $year . $month . $daysInMonth);
+    $this->preloadCounts($year . '0101', $year . '1231');
   }
 
   //---------------------------------------------------------------------------
@@ -454,7 +615,7 @@ class CalendarMonthBuilderService
       $bgcolor = 'background-color:#' . $wc['bgcolor'] . ';';
     }
 
-    if (date('Y-m-d', mktime(0, 0, 0, $monthNum, $day, $yearNum)) == $currDate) {
+    if (date('Y-m-d', (int) mktime(0, 0, 0, $monthNum, $day, $yearNum)) == $currDate) {
       $border = $todayBorderStyle;
     }
 
@@ -482,13 +643,13 @@ class CalendarMonthBuilderService
     ];
 
     for ($i = 1; $i <= $daysInMonth; $i++) {
-      if ($this->daynoteModel->get($year . $month . sprintf("%02d", $i), 'all', $regionId, true)) {
-        $c                  = $this->daynoteModel->color;
+      if ($note = $this->daynote($year, $month, $i, 'all', $regionId)) {
+        $c                  = $note['color'];
         $hex                = $dnColors[$c] ?? ((strpos($c, '#') === 0) ? $c : '#' . $c);
         $headerDaynotes[$i] = [
           'color'    => $c,
           'colorHex' => $hex,
-          'note'     => $this->daynoteModel->daynote
+          'note'     => $note['daynote']
         ];
       }
     }
@@ -521,13 +682,13 @@ class CalendarMonthBuilderService
     ];
 
     for ($i = 1; $i <= 15; $i++) {
-      if ($this->daynoteModel->get((string) $nextYearNum . sprintf("%02d", $nextMonthNum) . sprintf("%02d", $i), 'all', $regionId, true)) {
-        $c                            = $this->daynoteModel->color;
+      if ($note = $this->daynote((string) $nextYearNum, sprintf("%02d", $nextMonthNum), $i, 'all', $regionId)) {
+        $c                            = $note['color'];
         $hex                          = $dnColors[$c] ?? ((strpos($c, '#') === 0) ? $c : '#' . $c);
         $headerDaynotes['next_' . $i] = [
           'color'    => $c,
           'colorHex' => $hex,
-          'note'     => $this->daynoteModel->daynote
+          'note'     => $note['daynote']
         ];
       }
     }
@@ -563,7 +724,8 @@ class CalendarMonthBuilderService
     string $regionid,
     int    $absId
   ): array {
-    $loopDate = date('Y-m-d', mktime(0, 0, 0, (int) $month, $day, (int) $year));
+    // Same as date('Y-m-d', (int) mktime(...)) for the valid dates passed here, without the calls per cell
+    $loopDate = sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $day);
 
     $dayData = [
       'day'               => $day,
@@ -640,17 +802,17 @@ class CalendarMonthBuilderService
     }
 
     // Daynote
-    if ($this->daynoteModel->get($year . $month . sprintf("%02d", $day), $username, $regionid, true)) {
+    if ($note = $this->daynote($year, $month, $day, $username, $regionid)) {
       $allowed = true;
-      if ($this->daynoteModel->isConfidential((string) $this->daynoteModel->id)) {
-        if (!in_array($this->getLoggedInRole(), $trustedRoles) && $this->userLoggedIn->username !== $this->daynoteModel->username && !$this->userLoggedIn->is_system) {
+      if ($note['confidential']) {
+        if (!in_array($this->getLoggedInRole(), $trustedRoles) && $this->userLoggedIn->username !== $username && !$this->userLoggedIn->is_system) {
           $allowed = false;
         }
       }
       if ($allowed) {
         $dayData['hasDaynote']     = true;
-        $dayData['daynoteTooltip'] = $this->daynoteModel->daynote;
-        $dayData['daynoteColor']   = $this->daynoteModel->color;
+        $dayData['daynoteTooltip'] = $note['daynote'];
+        $dayData['daynoteColor']   = $note['color'];
       }
     }
 

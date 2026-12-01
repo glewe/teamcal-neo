@@ -188,8 +188,8 @@ abstract class BaseController
     $trace = debug_backtrace();
     trigger_error(
       'Undefined property via __get(): ' . $name .
-      ' in ' . $trace[0]['file'] .
-      ' on line ' . $trace[0]['line'],
+      ' in ' . ($trace[0]['file'] ?? 'unknown') .
+      ' on line ' . ($trace[0]['line'] ?? 0),
       E_USER_NOTICE
     );
     return null;
@@ -223,6 +223,19 @@ abstract class BaseController
   public function isLoggedIn(): bool {
     // Access property via __get
     return (isset($this->userLoggedIn->username) && $this->userLoggedIn->username !== "");
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether the posted form carries the session's CSRF token.
+   *
+   * Compares in constant time (hash_equals) and never accepts an empty
+   * token, even if the session has none.
+   */
+  protected function validCsrfToken(): bool {
+    $posted  = $_POST['csrf_token'] ?? null;
+    $session = $_SESSION['csrf_token'] ?? null;
+    return is_string($posted) && is_string($session) && $session !== '' && hash_equals($session, $posted);
   }
 
   //---------------------------------------------------------------------------

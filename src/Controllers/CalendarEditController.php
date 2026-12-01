@@ -36,14 +36,14 @@ class CalendarEditController extends BaseController
     $caluser     = '';
 
     if (isset($_GET['month']) && isset($_GET['region']) && isset($_GET['user'])) {
-      $yyyymm            = sanitize($_GET['month']);
+      $yyyymm            = sanitizeParam($_GET['month']);
       $viewData['year']  = substr($yyyymm, 0, 4);
       $viewData['month'] = substr($yyyymm, 4, 2);
       if (!is_numeric($yyyymm) || strlen($yyyymm) != 6 || !checkdate(intval($viewData['month']), 1, intval($viewData['year']))) {
         $missingData = true;
       }
 
-      $region = sanitize($_GET['region']);
+      $region = sanitizeParam($_GET['region']);
       if (!$this->regionModel->getById($region)) {
         $missingData = true;
       }
@@ -55,7 +55,7 @@ class CalendarEditController extends BaseController
         $viewData['regionname'] = $this->regionModel->name;
       }
 
-      $caluser = sanitize($_GET['user']);
+      $caluser = sanitizeParam($_GET['user']);
       if (!$this->userModel->findByName($caluser)) {
         $missingData = true;
       }
@@ -137,7 +137,7 @@ class CalendarEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -176,10 +176,12 @@ class CalendarEditController extends BaseController
             }
           }
           if (isset($_POST['chk_clearDaynotes'])) {
-            for ($i = 1; $i <= $viewData['dateInfo']['daysInMonth']; $i++) {
-              $daynoteDate = $viewData['year'] . $viewData['month'] . sprintf("%02d", ($i));
-              $this->daynoteModel->delete($daynoteDate, $caluser, $viewData['regionid']);
-            }
+            $this->daynoteModel->deleteRange(
+              $viewData['year'] . $viewData['month'] . '01',
+              $viewData['year'] . $viewData['month'] . sprintf('%02d', $viewData['dateInfo']['daysInMonth']),
+              $caluser,
+              (string) $viewData['regionid']
+            );
           }
         }
         elseif (isset($_POST['btn_savepattern'])) {
@@ -467,7 +469,7 @@ class CalendarEditController extends BaseController
           $bgcolor = 'background-color:#' . $holidayColorCache[$weekendIndex]['bgcolor'] . ';';
         }
       }
-      $loopDate = date('Y-m-d', mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
+      $loopDate = date('Y-m-d', (int) mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
       if ($loopDate == $currDate) {
         $border = 'border-left: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';border-right: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';';
       }
@@ -491,6 +493,13 @@ class CalendarEditController extends BaseController
     $viewMonthMap             = $this->absenceDayModel->getMonthMap($viewData['username'], $viewData['year'], $viewData['month']);
     $viewData['calendarDays'] = [];
     $currDate                 = date('Y-m-d');
+    $monthDaynotes            = $this->daynoteModel->getRangeForUser(
+      $viewData['year'] . $viewData['month'] . '01',
+      $viewData['year'] . $viewData['month'] . sprintf('%02d', $viewData['dateInfo']['daysInMonth']),
+      $viewData['username'],
+      (string) $viewData['regionid'],
+      true
+    );
     for ($i = 1; $i <= $viewData['dateInfo']['daysInMonth']; $i++) {
       $day                     = [];
       $day['num']              = $i;
@@ -499,7 +508,7 @@ class CalendarEditController extends BaseController
       $day['weeknum']          = $weekdayGrid['week' . $i];
       $day['isFirstDayOfWeek'] = ($weekdayGrid['wday' . $i] == $viewData['firstDayOfWeek']);
       $day['date']             = $viewData['year'] . $viewData['month'] . sprintf('%02d', $i);
-      $day['loopDate']         = date('Y-m-d', mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
+      $day['loopDate']         = date('Y-m-d', (int) mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
       $day['isToday']          = ($day['loopDate'] == date('Y-m-d'));
       $day['currentAbsence']   = $viewMonthMap[$i] ?? 0;
       if ($day['currentAbsence']) {
@@ -522,9 +531,10 @@ class CalendarEditController extends BaseController
         $day['absenceStyle'] = $day['style'];
         $day['absenceIcon']  = '';
       }
-      if ($this->daynoteModel->get($day['date'], $viewData['username'], $viewData['regionid'], true)) {
+      if ($note = $monthDaynotes[$day['date']] ?? null) {
         $day['daynoteIcon']    = 'fas fa-sticky-note';
-        $day['daynoteTooltip'] = ' data-placement="top" data-type="' . $this->daynoteModel->color . '" data-bs-toggle="tooltip" title="' . $this->daynoteModel->daynote . '"';
+        // The note is user text: escaped for the attribute (entities such as the <br> of line breaks are kept)
+        $day['daynoteTooltip'] = ' data-placement="top" data-type="' . htmlspecialchars($note['color'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . '" data-bs-toggle="tooltip" title="' . htmlspecialchars($note['daynote'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . '"';
       }
       else {
         $day['daynoteIcon']    = 'far fa-sticky-note';

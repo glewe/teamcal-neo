@@ -35,7 +35,7 @@ class HolidayEditController extends BaseController
 
     if (isset($_GET['id'])) {
       $missingData = false;
-      $id          = sanitize($_GET['id']);
+      $id          = sanitizeParam($_GET['id']);
       if (!$HH->get($id)) {
         $missingData = true;
       }
@@ -62,7 +62,7 @@ class HolidayEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -93,8 +93,8 @@ class HolidayEditController extends BaseController
           $id                   = $_POST['hidden_id'];
           $HH->name             = $_POST['txt_name'];
           $HH->description      = $_POST['txt_description'];
-          $HH->color            = ltrim(sanitize($_POST['txt_color']), '#');
-          $HH->bgcolor          = ltrim(sanitize($_POST['txt_bgcolor']), '#');
+          $HH->color            = ltrim(sanitizeParam($_POST['txt_color']), '#');
+          $HH->bgcolor          = ltrim(sanitizeParam($_POST['txt_bgcolor']), '#');
           $HH->businessday      = isset($_POST['chk_businessday']) ? 1 : 0;
           $HH->noabsence        = isset($_POST['chk_noabsence']) ? 1 : 0;
           $HH->keepweekendcolor = isset($_POST['chk_keepweekendcolor']) ? 1 : 0;

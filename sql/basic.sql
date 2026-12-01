@@ -1,4 +1,4 @@
--- TeamCal Neo database schema (6.0.0)
+-- TeamCal Neo database schema (6.1.0)
 --
 -- Redesigned per .agents/db-improvement.md. Conventions:
 --   * ENGINE=InnoDB, utf8mb4 / utf8mb4_unicode_ci everywhere (was MyISAM,
@@ -410,7 +410,7 @@ CREATE TABLE `tcneo_absence_days` (
   `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_day` (`user_id`, `day`),
-  KEY `idx_day` (`day`),
+  KEY `idx_day_user_absence` (`day`, `user_id`, `absence_id`),
   KEY `idx_absence` (`absence_id`),
   CONSTRAINT `fk_ad_user` FOREIGN KEY (`user_id`) REFERENCES `tcneo_users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_ad_absence` FOREIGN KEY (`absence_id`) REFERENCES `tcneo_absences` (`id`) ON DELETE RESTRICT

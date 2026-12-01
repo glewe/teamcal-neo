@@ -218,8 +218,8 @@
 {% endblock %}
 
 {% block javascripts %}
-  <script src="public/js/calendar-responsive.js"></script>
-  <script src="public/js/calendarLazyLoad.js"></script>
+  <script src="public/js/calendar-responsive.js?v={{ constant('APP_VER') }}"></script>
+  <script src="public/js/calendarLazyLoad.js?v={{ constant('APP_VER') }}"></script>
   <script>
     (function () {
       function showCalendarLoadingOverlay() {

@@ -19,6 +19,8 @@ use PDO;
  */
 class HolidayModel
 {
+  use CachedRows;
+
   public int    $id               = 0;
   public string $name             = '';
   public string $description      = '';
@@ -29,7 +31,7 @@ class HolidayModel
   public int    $keepweekendcolor = 0;
   public int    $is_system        = 0;
 
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -108,10 +110,8 @@ class HolidayModel
    */
   public function get(string|int $id = ''): bool {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $result = $query->execute();
-      if ($result && $row = $query->fetch()) {
+      $row = $this->cachedRow($id);
+      if ($row !== null) {
         $this->id               = (int) $row['id'];
         $this->name             = (string) $row['name'];
         $this->description      = (string) $row['description'];
@@ -209,10 +209,7 @@ class HolidayModel
    */
   public function isBusinessDay(string|int $id = ''): int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT businessday FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['businessday'] ?? false;
       return $val !== false ? (int) $val : 0;
     }
     return 0;
@@ -228,10 +225,7 @@ class HolidayModel
    */
   public function keepWeekendColor(string|int $id = ''): int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT keepweekendcolor FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['keepweekendcolor'] ?? false;
       return $val !== false ? (int) $val : 0;
     }
     return 0;
@@ -247,10 +241,7 @@ class HolidayModel
    */
   public function noAbsenceAllowed(string|int $id = ''): int {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT noabsence FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['noabsence'] ?? false;
       return $val !== false ? (int) $val : 0;
     }
     return 0;
@@ -267,10 +258,7 @@ class HolidayModel
    */
   public function isSystem(string|int $id = ''): bool {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT is_system FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['is_system'] ?? false;
       return $val !== false && (bool) $val;
     }
     return false;
@@ -286,10 +274,7 @@ class HolidayModel
    */
   public function getName(string|int $id = ''): string {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT name FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['name'] ?? false;
       return $val !== false ? (string) $val : 'unknown';
     }
     return 'unknown';
@@ -305,10 +290,7 @@ class HolidayModel
    */
   public function getDescription(string|int $id = ''): string {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT description FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['description'] ?? false;
       return $val !== false ? (string) $val : '.';
     }
     return '.';
@@ -324,10 +306,7 @@ class HolidayModel
    */
   public function getColor(string|int $id = ''): string {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT color FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['color'] ?? false;
       return $val !== false ? (string) $val : '000000';
     }
     return '000000';
@@ -343,10 +322,7 @@ class HolidayModel
    */
   public function getBgColor(string|int $id = ''): string {
     if ($id !== '') {
-      $query = $this->db->prepare('SELECT bgcolor FROM ' . $this->table . ' WHERE id = :id');
-      $query->bindParam(':id', $id);
-      $query->execute();
-      $val = $query->fetchColumn();
+      $val = $this->cachedRow($id)['bgcolor'] ?? false;
       return $val !== false ? (string) $val : '000000';
     }
     return '000000';

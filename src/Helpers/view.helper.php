@@ -141,6 +141,12 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
     $error = '<br><div class="alert alert-dismissible alert-danger fade show"><button type="button" class="btn-close float-end" data-bs-dismiss="alert"></button>' . $data['error'] . '</div>';
   }
 
+  // Values and texts of the fields are escaped for HTML. Existing entities are kept
+  // (double_encode off), so values that are already escaped show as before.
+  $esc         = static fn(mixed $s): string => htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
+  $value       = $esc($data['value'] ?? '');
+  $placeholder = $esc($data['placeholder'] ?? '');
+
   switch ($data['type']) {
     //
     // Checkbox
@@ -173,8 +179,8 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           </label>
           <div class="col-lg-' . $colsright . '">
             <div class="input-group">
-              <span class="input-group-text"><i id="sample-' . $data['name'] . '" class="bi-square-fill" style="color: ' . $data['value'] . '"></i></span>
-              <input id="' . $data['name'] . '" type="text" class="form-control" name="txt_' . $data['name'] . '" value="' . $data['value'] . '" maxlength="' . ($data['maxlength'] ?? '7') . '"' . $disabled . '>
+              <span class="input-group-text"><i id="sample-' . $data['name'] . '" class="bi-square-fill" style="color: ' . $value . '"></i></span>
+              <input id="' . $data['name'] . '" type="text" class="form-control" name="txt_' . $data['name'] . '" value="' . $value . '" maxlength="' . ($data['maxlength'] ?? '7') . '"' . $disabled . '>
               ' . $button . $error . '
             </div>
             <script>
@@ -210,7 +216,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div class="col-lg-' . $colsright . '">
-          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="10" value="' . $data['value'] . '"' . $disabled . '>
+          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="10" value="' . $value . '"' . $disabled . '>
           ' . $button . $error . '</div>
           <script>$(function() { $( "#' . $data['name'] . '" ).datepicker({ changeMonth: true, changeYear: true, dateFormat: "yy-mm-dd" }); });</script>
         </div>
@@ -263,9 +269,9 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <select id="' . $data['name'] . '" class="form-select" name="sel_' . $data['name'] . '" tabindex="' . $tabindex . '"' . $disabled . '>' . "\r\n";
       foreach ($data['values'] as $val) {
         if (isset($data['imagelist']) && $data['imagelist'] && isset($data['imagedir'])) {
-          $style = $style = 'style="background-image: url(\'' . $data['imagedir'] . '/' . $val['val'] . '\'); background-size: 16px 16px; background-repeat: no-repeat; padding-left: 20px;"';
+          $style = $style = 'style="background-image: url(\'' . $esc($data['imagedir'] . '/' . $val['val']) . '\'); background-size: 16px 16px; background-repeat: no-repeat; padding-left: 20px;"';
         }
-        $formGroup .= '<option ' . $style . ' value="' . $val['val'] . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $val['name'] . '</option>' . "\r\n";
+        $formGroup .= '<option ' . $style . ' value="' . $esc($val['val']) . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $esc($val['name']) . '</option>' . "\r\n";
       }
       $formGroup .= '</select>
           ' . $button . $error . '</div>
@@ -305,7 +311,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
               </span>
               <select id="' . $data['name'] . '" class="form-select" name="sel_' . $data['name'] . '" tabindex="' . $tabindex . '"' . $disabled . ' onchange="updateColorPreview(\'' . $data['name'] . '\', this.value)">' . "\r\n";
       foreach ($data['values'] as $val) {
-        $formGroup .= '<option value="' . $val['val'] . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $val['name'] . '</option>' . "\r\n";
+        $formGroup .= '<option value="' . $esc($val['val']) . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $esc($val['name']) . '</option>' . "\r\n";
       }
       $formGroup .= '</select>
             </div>
@@ -351,7 +357,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <div class="col-lg-' . $colsright . '">
           <select id="' . $data['name'] . '" class="form-select" name="sel_' . $data['name'] . '[]" tabindex="' . $tabindex . '" multiple="multiple" size="10"' . $disabled . '>' . "\r\n";
       foreach ($data['values'] as $val) {
-        $formGroup .= '<option value="' . $val['val'] . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $val['name'] . '</option>' . "\r\n";
+        $formGroup .= '<option value="' . $esc($val['val']) . '"' . (($val['selected']) ? " selected=\"selected\"" : "") . '>' . $esc($val['name']) . '</option>' . "\r\n";
       }
       $formGroup .= '</select>
           ' . $button . $error . '</div>
@@ -370,7 +376,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div class="col-lg-' . $colsright . '">
-          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="password" maxlength="' . $data['maxlength'] . '" value="' . $data['value'] . '" placeholder="' . $LANG['enter_password'] . '" autocomplete="new-password"' . $disabled . '>
+          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="password" maxlength="' . $data['maxlength'] . '" value="' . $value . '" placeholder="' . $LANG['enter_password'] . '" autocomplete="new-password"' . $disabled . '>
           ' . $button . $error . '</div>
         </div>
         <div class="divider"><hr></div>';
@@ -411,7 +417,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <div class="col-lg-' . $colsright . '">
             <div class="input-group mb-2">
               <span class="input-group-text">' . ($data['question'] ?? 'Math?') . '</span>
-              <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" placeholder="Result"  value="' . $data['value'] . '" type="text" maxlength="' . ($data['maxlength'] ?? '10') . '"' . $disabled . ' autocomplete="off">
+              <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" placeholder="Result"  value="' . $value . '" type="text" maxlength="' . ($data['maxlength'] ?? '10') . '"' . $disabled . ' autocomplete="off">
             </div>
             <input type="text" name="website" style="display:none !important" tabindex="-1" autocomplete="off">
           ' . $button . $error . '</div>
@@ -458,7 +464,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div class="col-lg-' . $colsright . '">
-          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="' . ($data['maxlength'] ?? '255') . '" value="' . $data['value'] . '" placeholder="' . ($data['placeholder'] ?? '') . '"' . $disabled . '>
+          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="' . ($data['maxlength'] ?? '255') . '" value="' . $value . '" placeholder="' . $placeholder . '"' . $disabled . '>
           ' . $button . $error . '</div>
         </div>
         <div class="divider"><hr></div>';
@@ -475,7 +481,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div class="col-lg-12">
-          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="' . $data['maxlength'] . '" value="' . $data['value'] . '" placeholder="' . $data['placeholder'] . '"' . $disabled . '>
+          <input id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" type="text" maxlength="' . $data['maxlength'] . '" value="' . $value . '" placeholder="' . $placeholder . '"' . $disabled . '>
           ' . $button . $error . '</div>
         </div>
         <div class="divider"><hr></div>';
@@ -492,7 +498,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
           <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div class="col-lg-' . $colsright . '">
-          <textarea id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . $data['rows'] . '" placeholder="' . $data['placeholder'] . '" ' . $disabled . '>' . $data['value'] . '</textarea>
+          <textarea id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . $data['rows'] . '" placeholder="' . $placeholder . '" ' . $disabled . '>' . $value . '</textarea>
           ' . $button . $error . '</div>
         </div>
         <div class="divider"><hr></div>';
@@ -509,7 +515,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
             <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div>
-            <textarea style="font-family: RobotoMono, monospace;" id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . $data['rows'] . '" placeholder="' . $data['placeholder'] . '" ' . $disabled . '>' . $data['value'] . '</textarea>
+            <textarea style="font-family: RobotoMono, monospace;" id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . $data['rows'] . '" placeholder="' . $placeholder . '" ' . $disabled . '>' . $value . '</textarea>
             ' . $button . $error . '
           </div>
         </div>
@@ -529,7 +535,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
             <span class="text-normal">' . $LANG[$langIdx2] . '</span>
           </label>
           <div>
-            <textarea id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . ($data['rows'] ?? '10') . '" placeholder="' . ($data['placeholder'] ?? '') . '" ' . $disabled . '>' . $data['value'] . '</textarea>
+            <textarea id="' . $data['name'] . '" class="form-control" tabindex="' . $tabindex . '" name="txt_' . $data['name'] . '" rows="' . ($data['rows'] ?? '10') . '" placeholder="' . $placeholder . '" ' . $disabled . '>' . $value . '</textarea>
             ' . $button . $error . '
             <script>
               window.addEventListener("load", function() {
@@ -542,7 +548,7 @@ function createFormGroup(array $data, int $colsleft, int $colsright, int $tabind
                   return;
                 }
                 jQuery("#' . $data['name'] . '").summernote({
-                  placeholder: "' . ($data['placeholder'] ?? '') . '",
+                  placeholder: ' . json_encode((string) ($data['placeholder'] ?? ''), JSON_HEX_TAG | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_HEX_AMP) . ',
                   tabsize: 2,
                   height: 300,
                   dialogsInBody: true,

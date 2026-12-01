@@ -35,9 +35,12 @@ class GroupCalendarEditController extends BaseController
     $yyyymm      = '';
     $region      = '';
     $calgroup    = '';
+    $viewData['regionid'] = '';
+    $viewData['year']     = '';
+    $viewData['month']    = '';
 
     if (isset($_GET['month']) && isset($_GET['region']) && isset($_GET['group'])) {
-      $yyyymm            = sanitize($_GET['month']);
+      $yyyymm            = sanitizeParam($_GET['month']);
       $viewData['year']  = substr($yyyymm, 0, 4);
       $viewData['month'] = substr($yyyymm, 4, 2);
 
@@ -45,7 +48,7 @@ class GroupCalendarEditController extends BaseController
         $missingData = true;
       }
 
-      $region = sanitize($_GET['region']);
+      $region = sanitizeParam($_GET['region']);
       if (!$this->regionModel->getById($region)) {
         $missingData = true;
       }
@@ -57,7 +60,7 @@ class GroupCalendarEditController extends BaseController
         $viewData['regionname'] = $this->regionModel->name;
       }
 
-      $calgroup = sanitize($_GET['group']);
+      $calgroup = sanitizeParam($_GET['group']);
       if (!$this->groupModel->getById($calgroup)) {
         $missingData = true;
       }
@@ -124,7 +127,7 @@ class GroupCalendarEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -349,7 +352,7 @@ class GroupCalendarEditController extends BaseController
         $bgcolor = 'background-color:#' . $this->holidayModel->getBgColor((string) ($weekday - 4)) . ';';
       }
 
-      $loopDate = date('Y-m-d', mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
+      $loopDate = date('Y-m-d', (int) mktime(0, 0, 0, (int) $viewData['month'], $i, (int) $viewData['year']));
       if ($loopDate == $currDate) {
         $border = 'border-left: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';border-right: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';';
       }

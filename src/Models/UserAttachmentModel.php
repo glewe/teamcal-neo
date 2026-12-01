@@ -76,11 +76,8 @@ class UserAttachmentModel
     if (array_key_exists($username, $this->userIdCache)) {
       return $this->userIdCache[$username];
     }
-    $query = $this->db->prepare('SELECT id FROM ' . $this->users_table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $query->execute();
-    $id = $query->fetchColumn();
-    if ($id === false) {
+    $id = UserLookup::id($this->db, $this->users_table, $username);
+    if ($id === null) {
       return null; // do not cache misses - the user may be created later in this request
     }
     return $this->userIdCache[$username] = (int) $id;
@@ -215,6 +212,27 @@ class UserAttachmentModel
    */
   public function hasAccess(string $username, string $fileid): bool {
     $userId = $this->resolveUserId($username);
+    // The attachments page asks for every user and file. From the third
+    // question in a request on, the whole share table is read once and kept in
+    // the request cache (cleared by any write).
+    if ($userId !== null && $this->db instanceof \App\Core\AppPdo) {
+      $cache = $this->db->cache;
+      $key   = 'ua:' . $this->table;
+      if (!$cache->has($key)) {
+        $asked = (int) $cache->get($key . ':asked', 0) + 1;
+        $cache->set($key . ':asked', $asked);
+        if ($asked >= 3) {
+          $pairs = [];
+          foreach (\App\Core\Db::query($this->db, 'SELECT user_id, attachment_id FROM ' . $this->table)->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $pairs[(int) $row['user_id'] . ':' . (int) $row['attachment_id']] = true;
+          }
+          $cache->set($key, $pairs);
+        }
+      }
+      if ($cache->has($key)) {
+        return isset(((array) $cache->get($key))[$userId . ':' . (int) $fileid]);
+      }
+    }
     $query  = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE user_id = :user_id AND attachment_id = :fileid');
     $query->bindValue(':user_id', $userId, PDO::PARAM_INT);
     $query->bindParam(':fileid', $fileid);

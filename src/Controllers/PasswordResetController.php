@@ -32,7 +32,7 @@ class PasswordResetController extends BaseController
     $token        = '';
 
     if (isset($_GET['token'])) {
-      $token = sanitize($_GET['token']);
+      $token = sanitizeParam($_GET['token']);
       if (!$UP->findByToken($token)) {
         $missingData = true;
       }
@@ -72,7 +72,7 @@ class PasswordResetController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }

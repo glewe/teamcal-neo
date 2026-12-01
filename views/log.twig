@@ -27,7 +27,7 @@
           {% endif %}
           <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }}">
             <i class="{{ CONF.controllers[controller].faIcon }} fa-lg me-3"></i>
-            {{ (LANG.mnu_admin_systemlog ~ ' ( ' ~ events|length ~ ' ' ~ LANG.log_title_events ~ ' )' ~ pageHelpLink)|raw }}</div>
+            {{ (LANG.mnu_admin_systemlog ~ ' ( ' ~ numEvents ~ ' ' ~ LANG.log_title_events ~ ' )' ~ pageHelpLink)|raw }}</div>
           <div class="card-body">
 
             <div class="row mb-4">
@@ -97,7 +97,7 @@
                   <!-- Log tab -->
                   <div class="tab-pane fade show active" id="panel-log" role="tabpanel" aria-labelledby="tab-log">
 
-                    {% if events|length %}
+                    {% if numEvents %}
                       <table id="dataTableLog" class="table table-bordered dt-responsive nowrap table-striped align-middle data-table" style="width:100%">
                         <thead>
                           <tr>
@@ -119,22 +119,8 @@
                               {{ LANG.log_header_event }}</th>
                           </tr>
                         </thead>
-                        <tbody>
-                          {% for event in events %}
-                            {% set typeKey = event.type|slice(3) %}
-                            {% set color = attribute(allConfig, 'logcolor' ~ typeKey) %}
-                            <tr>
-                              <td class="align-top text-end text-{{ color }}">{{ loop.index }}</td>
-                              <td class="align-top text-start text-{{ color }}">{{ event.timestamp }}</td>
-                              <td class="align-top text-{{ color }}">{{ typeKey }}</td>
-                              <td class="align-top text-{{ color }}">
-                                <a style="color: inherit;" href="index.php?action=viewprofile&amp;profile={{ event.user }}" target="_blank">{{ event.user }}</a>
-                              </td>
-                              <td class="align-top text-start text-{{ color }}">{{ event.ip }}</td>
-                              <td class="align-top text-{{ color }}">{{ event.event|raw }}</td>
-                            </tr>
-                          {% endfor %}
-                        </tbody>
+                        {# Rows are loaded page by page from index.php?action=log&method=events (server-side table) #}
+                        <tbody></tbody>
                       </table>
                     {% else %}
                       <div class="mt-2">
@@ -241,7 +227,7 @@
 {% endblock %}
 
 {% block javascripts %}
-  <script src="public/addons/chart.js/4.5.1/chart.umd.min.js"></script>
+  <script src="public/addons/chart.js/{{ constant('CHARTJS_VER') }}/chart.umd.min.js"></script>
   <script>
     $(document).ready(function () {
       $("#logPeriodFrom").datepicker({changeMonth: true, changeYear: true, dateFormat: "yy-mm-dd"});
@@ -255,23 +241,34 @@
           $("#logPeriodFrom").prop('disabled', true);
           $("#logPeriodTo").prop('disabled', true);
         }
-      });{% if events|length %}$('#dataTableLog').DataTable({
+      });{% if numEvents %}$('#dataTableLog').DataTable({
           paging: true,
           ordering: true,
           info: true,
           pageLength: 50,
-          deferRender: true,
           processing: true,
+          serverSide: true,
+          searchDelay: 400,
+          ajax: {
+            url: 'index.php?action=log&method=events&sort={{ sort }}',
+            type: 'GET'
+          },
+          columns: [
+            {data: 'n', className: 'align-top text-end'},
+            {data: 'when', className: 'align-top text-start'},
+            {data: 'type', className: 'align-top'},
+            {data: 'user', className: 'align-top'},
+            {data: 'ip', className: 'align-top text-start'},
+            {data: 'event', className: 'align-top'}
+          ],
+          createdRow: function (row, data) {
+            if (data.color) {
+              $('td', row).addClass('text-' + data.color);
+            }
+          },
           language: {
             url: 'public/addons/datatables/datatables.{{ LANG.locale }}.json'
-          },
-          columnDefs: [
-            {
-              targets: [0],
-              orderable: true,
-              searchable: true
-            }
-          ]
+          }
         });{% endif %}
 
       //

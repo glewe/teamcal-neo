@@ -35,7 +35,7 @@ class AbsenceEditController extends BaseController
     $missingData = false;
 
     if (isset($_GET['id'])) {
-      $id = sanitize($_GET['id']);
+      $id = sanitizeParam($_GET['id']);
       if (!$AA->get($id)) {
         $missingData = true;
       }
@@ -64,7 +64,7 @@ class AbsenceEditController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -96,8 +96,8 @@ class AbsenceEditController extends BaseController
           $AA->id      = (int) ($_POST['hidden_id'] ?? 0);
           $AA->name    = $_POST['txt_name'];
           $AA->symbol  = isset($_POST['txt_symbol']) ? $_POST['txt_symbol'] : strtoupper(substr($_POST['txt_name'], 0, 1));
-          $AA->color   = ltrim(sanitize($_POST['txt_color']), '#');
-          $AA->bgcolor = ltrim(sanitize($_POST['txt_bgcolor']), '#');
+          $AA->color   = ltrim(sanitizeParam($_POST['txt_color']), '#');
+          $AA->bgcolor = ltrim(sanitizeParam($_POST['txt_bgcolor']), '#');
           $AA->bgtrans = isset($_POST['chk_bgtrans']) ? 1 : 0;
 
           $AA->factor     = (float) ($_POST['txt_factor'] ?? 1);

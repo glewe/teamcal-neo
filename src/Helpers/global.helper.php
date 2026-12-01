@@ -62,13 +62,13 @@ function cleanInput(string $input): string {
   }
 
   // Apply all cleaning patterns in one pass
-  $cleaned = preg_replace($searchPatterns, '', $input);
+  $cleaned = preg_replace($searchPatterns, '', $input) ?? '';
 
   // Additional security: remove null bytes and control characters (except normal whitespace)
-  $cleaned = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $cleaned);
+  $cleaned = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $cleaned) ?? '';
 
   // Normalize whitespace (optional - preserves readability)
-  $cleaned = preg_replace('/\s+/', ' ', trim($cleaned));
+  $cleaned = preg_replace('/\s+/', ' ', trim($cleaned)) ?? '';
 
   return $cleaned;
 }
@@ -240,7 +240,7 @@ function formInputValid(string $field, string $ruleset, string $param = ''): boo
 
   // Sanitize first if requested
   if (isset($rulesLookup['sanitize']) && $hasValue) {
-    $_POST[$field] = sanitize($fieldValue);
+    $_POST[$field] = is_array($fieldValue) ? sanitize($fieldValue) : sanitizeParam($fieldValue);
     $fieldValue    = $_POST[$field]; // Update cached value
   }
 
@@ -425,7 +425,8 @@ function generatePassword(int $length = 9, array $options = []): string {
   // Generate password with cryptographically secure randomness
   for ($i = 0; $i < $length; $i++) {
     // Convert random bytes to index using modulo with better distribution
-    $randomIndex  = unpack('n', substr($randomBytes, $i * 2, 2))[1] % $charactersLength;
+    $pair         = unpack('n', substr($randomBytes, $i * 2, 2));
+    $randomIndex  = ($pair === false ? 0 : $pair[1]) % $charactersLength;
     $char         = $characters[$randomIndex];
     $password    .= $char;
 
@@ -450,9 +451,14 @@ function generatePassword(int $length = 9, array $options = []): string {
         break; // Not enough space for all sets
 
       // Generate secure random position and character
-      $randomPos            = unpack('n', random_bytes(2))[1] % $length;
-      $randomCharIndex      = unpack('n', random_bytes(2))[1] % strlen($charSets[$setIndex]);
-      $password[$randomPos] = $charSets[$setIndex][$randomCharIndex];
+      $randomPos = unpack('n', random_bytes(2));
+      $randomChar = unpack('n', random_bytes(2));
+      $setChars  = $charSets[$setIndex] ?? '';
+      if ($randomPos === false || $randomChar === false || $setChars === '') {
+        continue;
+      }
+      $randomCharIndex = $randomChar[1] % strlen($setChars);
+      $password[$randomPos[1] % $length] = $setChars[$randomCharIndex];
     }
   }
 
@@ -1010,9 +1016,11 @@ function loginInfo(): string {
  * - Type preservation for arrays vs strings
  * - Enhanced error handling and input validation
  *
- * @param string|array<mixed> $input Data to sanitize (string or array)
+ * @template T of string|array<mixed>
  *
- * @return string|array<mixed> Sanitized data with same type as input
+ * @param T $input Data to sanitize (string or array)
+ *
+ * @return (T is string ? string : array<mixed>) Sanitized data with same type as input
  *
  * @since 1.0.0
  * @security This function provides protection against XSS attacks
@@ -1023,6 +1031,7 @@ function loginInfo(): string {
  * - sanitize("") returns ""
  */
 function sanitize(string|array $input): string|array {
+  // (see sanitizeParam() for single request parameters)
   // Handle null or empty input early
   if (empty($input)) {
     return $input;
@@ -1035,6 +1044,27 @@ function sanitize(string|array $input): string|array {
 
   // String processing with caching
   return sanitizeString($input);
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sanitizes a single request parameter that must be a string.
+ *
+ * Request parameters can be arrays (?id[]=1), which the code reading a
+ * single value never expects: sanitize() kept them as arrays and the next
+ * string function failed with a TypeError (HTTP 500). Here anything that is
+ * not a string (array, null for a missing parameter) gives the default.
+ *
+ * @param mixed  $value   Value from $_GET / $_POST
+ * @param string $default Value for a missing or non-string parameter
+ *
+ * @return string Sanitized string
+ */
+function sanitizeParam(mixed $value, string $default = ''): string {
+  if (is_int($value) || is_float($value)) {
+    $value = (string) $value;
+  }
+  return is_string($value) ? sanitizeString($value) : $default;
 }
 
 //-----------------------------------------------------------------------------
@@ -1236,7 +1266,7 @@ function sanitizeHtmlAttributes(string $html): string {
 
   // Remove event handlers and dangerous attributes
   foreach ($dangerousAttributes as $attr) {
-    $html = preg_replace('/\s+' . preg_quote($attr, '/') . '\s*=\s*["\'][^"\']*["\']/i', '', $html);
+    $html = preg_replace('/\s+' . preg_quote($attr, '/') . '\s*=\s*["\'][^"\']*["\']/i', '', $html) ?? $html;
   }
 
   // Sanitize href and src attributes (prevent javascript:, data:, vbscript: schemes)
@@ -1259,7 +1289,7 @@ function sanitizeHtmlAttributes(string $html): string {
       return ''; // Remove invalid URLs
     },
     $html
-  );
+  ) ?? $html;
 
   return $html;
 }

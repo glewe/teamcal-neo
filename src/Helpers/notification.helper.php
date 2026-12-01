@@ -101,7 +101,7 @@ function sendAccountCreatedMail(string $email, string $username, string $passwor
       '%password%' => $password
     ];
 
-    $message = str_replace(array_keys($replacements), array_values($replacements), $message);
+    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
     return sendEmail($email, $subject, $message, '', $errorMessage);
   } catch (Exception $e) {
@@ -202,7 +202,7 @@ function sendAccountNeedsApprovalMail(string $email, string $username, string $l
       '%firstname%' => $firstname
     ];
 
-    $message = str_replace(array_keys($replacements), array_values($replacements), $message);
+    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
     return sendEmail($email, $subject, $message, '', $errorMessage);
   } catch (Exception $e) {
@@ -304,7 +304,7 @@ function sendAccountRegisteredMail(string $email, string $username, string $last
       '%firstname%'  => $firstname
     ];
 
-    $message = str_replace(array_keys($replacements), array_values($replacements), $message);
+    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
     return sendEmail($email, $subject, $message, '', $errorMessage);
   } catch (Exception $e) {
@@ -406,7 +406,7 @@ function sendAccountVerificationMismatchMail(string $email, string $username, st
       '%vcode_submitted%' => $vcodeSubmitted
     ];
 
-    $message = str_replace(array_keys($replacements), array_values($replacements), $message);
+    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
     return sendEmail($email, $subject, $message, '', $errorMessage);
   } catch (Exception $e) {
@@ -522,7 +522,7 @@ function sendGroupEventNotifications(string $event, string $groupname, string $g
         '%groupname%' => $groupname,
         '%groupdesc%' => $groupdesc
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -633,7 +633,7 @@ function sendPasswordResetMail(string $email, string $username, string $lastname
       '%firstname%' => $firstname
     ];
 
-    $message = str_replace(array_keys($replacements), array_values($replacements), $message);
+    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
     return sendEmail($email, $subject, $message, '', $errorMessage);
   } catch (Exception $e) {
@@ -740,7 +740,7 @@ function sendRoleEventNotifications(string $event, string $rolename, string $rol
         '%rolename%' => $rolename,
         '%roledesc%' => $roledesc
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -862,7 +862,7 @@ function sendUserEventNotifications(string $event, string $username, string $fir
         '%firstname%' => $firstname,
         '%lastname%'  => $lastname
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -980,7 +980,7 @@ function sendAbsenceEventNotifications(string $event, string $absname, string &$
         '%site_url%' => WEBSITE_URL,
         '%absname%'  => $absname
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -1100,7 +1100,7 @@ function sendHolidayEventNotifications(string $event, string $holname, string $h
         '%holname%'  => $holname,
         '%holdesc%'  => $holdesc
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -1222,7 +1222,7 @@ function sendMonthEventNotifications(string $event, string $year, string $month,
         '%month%'    => $month,
         '%region%'   => $region
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language
@@ -1386,7 +1386,7 @@ function sendUserCalEventNotifications(string $event, string $username, string $
         '%month%'    => $year . "-" . $month,
         '%calendar%' => $calendar
       ];
-      $message      = str_replace(array_keys($replacements), array_values($replacements), $message);
+      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
 
       //
       // Send to all users for this language

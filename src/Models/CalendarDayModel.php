@@ -27,7 +27,7 @@ use PDO;
  */
 class CalendarDayModel
 {
-  private ?PDO   $db    = null;
+  private PDO    $db;
   private string $table = '';
 
   //---------------------------------------------------------------------------
@@ -78,10 +78,13 @@ class CalendarDayModel
    * @return array<string, int>
    */
   public static function buildWeekdayGrid(string $year, string|int $month): array {
-    $daysInMonth = (int) date('t', mktime(0, 0, 0, (int) $month, 1, (int) $year));
+    $daysInMonth = (int) date('t', (int) mktime(0, 0, 0, (int) $month, 1, (int) $year));
     $grid        = [];
     for ($d = 1; $d <= $daysInMonth; $d++) {
-      $ts               = mktime(0, 0, 0, (int) $month, $d, (int) $year);
+      $ts = mktime(0, 0, 0, (int) $month, $d, (int) $year);
+      if ($ts === false) {
+        continue;
+      }
       $grid['wday' . $d] = (int) date('N', $ts);
       $grid['week' . $d] = (int) date('W', $ts);
     }
@@ -160,8 +163,19 @@ class CalendarDayModel
    * @return array<int, int> [day => holidayId], defaulting missing days to 1 (Business Day)
    */
   public function getMonthMap(string $year, string|int $month, string|int $regionId): array {
-    $daysInMonth = (int) date('t', mktime(0, 0, 0, (int) $month, 1, (int) $year));
+    $daysInMonth = (int) date('t', (int) mktime(0, 0, 0, (int) $month, 1, (int) $year));
     $map         = array_fill(1, $daysInMonth, 1);
+
+    // On the application connection the whole year of the region is read once
+    // per request (the calendar, the year view and the business-day counts ask
+    // for many months of the same year); any write clears it.
+    if ($this->db instanceof \App\Core\AppPdo) {
+      $yearMap = $this->db->cache->remember(
+        'calyear:' . $this->table . ':' . (int) $regionId . ':' . $year,
+        fn() => $this->readYear($year, (int) $regionId)
+      );
+      return array_replace($map, $yearMap[(int) $month] ?? []);
+    }
 
     $from  = self::toDate($year, $month, 1);
     $to    = self::toDate($year, $month, $daysInMonth);
@@ -179,6 +193,26 @@ class CalendarDayModel
 
   //---------------------------------------------------------------------------
   /**
+   * The holiday overrides of a region in a year as [month => [day => holidayId]].
+   *
+   * @return array<int, array<int, int>>
+   */
+  private function readYear(string $year, int $regionId): array {
+    $query = $this->db->prepare("SELECT day, holiday_id FROM {$this->table} WHERE region_id = :region AND day BETWEEN :from AND :to");
+    $query->bindValue(':region', $regionId, PDO::PARAM_INT);
+    $query->bindValue(':from', self::toDate($year, 1, 1));
+    $query->bindValue(':to', self::toDate($year, 12, 31));
+    $query->execute();
+    $months = [];
+    while ($row = $query->fetch()) {
+      $day = (string) $row['day'];
+      $months[(int) substr($day, 5, 2)][(int) substr($day, 8, 2)] = (int) $row['holiday_id'];
+    }
+    return $months;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Deletes all holiday overrides for a region/month (resets the month to defaults).
    *
    * @param string     $year     Year (YYYY)
@@ -188,7 +222,7 @@ class CalendarDayModel
    * @return bool Query result
    */
   public function clearHolidays(string $year, string|int $month, string|int $regionId): bool {
-    $daysInMonth = (int) date('t', mktime(0, 0, 0, (int) $month, 1, (int) $year));
+    $daysInMonth = (int) date('t', (int) mktime(0, 0, 0, (int) $month, 1, (int) $year));
     $from        = self::toDate($year, $month, 1);
     $to          = self::toDate($year, $month, $daysInMonth);
     $query       = $this->db->prepare("DELETE FROM {$this->table} WHERE region_id = :region AND day BETWEEN :from AND :to");

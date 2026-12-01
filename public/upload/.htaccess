@@ -1,0 +1,16 @@
+# Uploaded files (avatars, attachments) keep their names when they are
+# replaced, so browsers must not cache them for long. The root .htaccess
+# sets a 7-day Cache-Control for static files; it is removed here. (Inside
+# <FilesMatch> as in the root file: Apache applies <Files> sections after the
+# directory rules, so a plain "Header unset" here would not win.)
+<IfModule mod_headers.c>
+  <FilesMatch ".*">
+    Header unset Cache-Control
+  </FilesMatch>
+</IfModule>
+
+# Uploads are never executed: no scripts, also not with a second extension
+# (report.php.png). The upload check only allows images and documents anyway.
+<FilesMatch "\.(?i:php\d*|phtml|phar|pl|py|cgi|sh|shtml)(\.|$)">
+  Require all denied
+</FilesMatch>

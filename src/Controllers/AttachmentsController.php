@@ -45,7 +45,7 @@ class AttachmentsController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -130,6 +130,9 @@ class AttachmentsController extends BaseController
     if ($UPL->uploadFile()) {
       $this->attachmentModel->create($UPL->the_file, $this->userLoggedIn->username);
       $fileid = $this->attachmentModel->getId($UPL->the_file);
+      if ($fileid === false) {
+        throw new \RuntimeException('Uploaded attachment has no database record: ' . $UPL->the_file);
+      }
       $this->userAttachmentModel->create($this->userLoggedIn->username, $fileid);
 
       switch ($_POST['opt_shareWith']) {
@@ -210,7 +213,9 @@ class AttachmentsController extends BaseController
         if (isValidFileName($file) && ($this->userLoggedIn->is_system || $this->userLoggedIn->username == $this->attachmentModel->getUploader($file))) {
           $fileid = $this->attachmentModel->getId($file);
           $this->attachmentModel->delete($file);
-          $this->userAttachmentModel->deleteFile($fileid);
+          if ($fileid !== false) {
+            $this->userAttachmentModel->deleteFile($fileid);
+          }
           @unlink($uplDir . $file);
         }
       }
@@ -236,11 +241,17 @@ class AttachmentsController extends BaseController
             $this->userAttachmentModel->create($uto, $file['id']);
           }
         }
-        $this->userAttachmentModel->create($this->attachmentModel->getUploaderById($file['id']), $file['id']);
+        $uploader = $this->attachmentModel->getUploaderById($file['id']);
+        if ($uploader !== false) {
+          $this->userAttachmentModel->create($uploader, $file['id']);
+        }
       }
       elseif (isset($_POST['btn_clearShares' . $file['id']])) {
         $this->userAttachmentModel->deleteFile($file['id']);
-        $this->userAttachmentModel->create($this->attachmentModel->getUploaderById($file['id']), $file['id']);
+        $uploader = $this->attachmentModel->getUploaderById($file['id']);
+        if ($uploader !== false) {
+          $this->userAttachmentModel->create($uploader, $file['id']);
+        }
       }
     }
   }

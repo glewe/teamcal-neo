@@ -37,7 +37,7 @@ class CalendarViewMonthController extends BaseController
     }
 
     // Validate month parameter (YYYYMM)
-    $monthParam = isset($_GET['month']) ? sanitize($_GET['month']) : '';
+    $monthParam = isset($_GET['month']) ? sanitizeParam($_GET['month']) : '';
     if (!is_numeric($monthParam) || strlen($monthParam) !== 6) {
       http_response_code(400);
       echo '<div class="alert alert-danger">' . $this->LANG['alert_no_data_text'] . '</div>';
@@ -52,7 +52,7 @@ class CalendarViewMonthController extends BaseController
     }
 
     // Region
-    $regionfilter = isset($_GET['region']) ? sanitize($_GET['region']) : '1';
+    $regionfilter = isset($_GET['region']) ? sanitizeParam($_GET['region']) : '1';
     if (!$this->regionModel->getById($regionfilter)) {
       http_response_code(400);
       echo '<div class="alert alert-danger">' . $this->LANG['alert_no_data_text'] . '</div>';
@@ -61,9 +61,9 @@ class CalendarViewMonthController extends BaseController
     $regionid = $this->regionModel->id;
 
     // Filters and view options
-    $groupfilter = isset($_GET['group'])    ? sanitize($_GET['group'])    : 'all';
-    $absfilter   = isset($_GET['abs'])      ? sanitize($_GET['abs'])      : 'all';
-    $viewmode    = isset($_GET['viewmode']) ? sanitize($_GET['viewmode']) : 'fullmonth';
+    $groupfilter = isset($_GET['group'])    ? sanitizeParam($_GET['group'])    : 'all';
+    $absfilter   = isset($_GET['abs'])      ? sanitizeParam($_GET['abs'])      : 'all';
+    $viewmode    = isset($_GET['viewmode']) ? sanitizeParam($_GET['viewmode']) : 'fullmonth';
     if ($viewmode !== 'fullmonth' && $viewmode !== 'splitmonth') {
       $viewmode = 'fullmonth';
     }
@@ -71,23 +71,14 @@ class CalendarViewMonthController extends BaseController
 
     // Build filtered user list (mirrors CalendarViewController::execute())
     $users = $this->userModel->getAllButHidden();
+    $this->calendarMonthBuilderService->preloadUsers($users, $year);
 
-    if ($groupfilter !== 'all' || $absfilter !== 'all') {
-      $filteredUsers = [];
-      foreach ($users as $usr) {
-        $include = true;
-        if ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') {
-          $include = $this->userGroupModel->isMemberOrGuestOfGroup($usr['username'], (string) $groupfilter);
-          if (!$include)
-            continue;
-        }
-        if ($absfilter !== 'all') {
-          $include = $this->absenceDayModel->hasAbsence($usr['username'], date('Y'), date('m'), (int) $absfilter);
-        }
-        if ($include)
-          $filteredUsers[] = $usr;
-      }
-      $users = $filteredUsers;
+    if ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') {
+      $users = array_values(array_filter($users, fn(array $usr) => $this->userGroupModel->isMemberOrGuestOfGroup((string) $usr['username'], (string) $groupfilter)));
+    }
+    if ($absfilter !== 'all') {
+      // The current month, not the month shown (behaviour of 6.0, kept for now)
+      $users = $this->calendarMonthBuilderService->filterUsersWithAbsence($users, (int) $absfilter, date('Y'), date('m'));
     }
 
     $limit = intval($this->allConfig['usersPerPage']);
@@ -115,6 +106,7 @@ class CalendarViewMonthController extends BaseController
         $allowedUsers[] = $usr;
     }
     $users = $allowedUsers;
+    $this->calendarMonthBuilderService->preloadUsers($users, $year); // month data only for the users shown
 
     // Build month meta (one month / split-pair)
     $vmonth = $this->calendarMonthBuilderService->buildMonthMeta($year, $month, (string) $regionid, $viewmode);
@@ -147,6 +139,7 @@ class CalendarViewMonthController extends BaseController
           'color' => $this->roleModel->getColorById($this->userModel->getRole($username))
         ] : null,
         'groups'      => array_merge(array_keys($this->userGroupModel->getAllforUser2($username)), $this->userGroupModel->getGuestships($username)),
+        'hiddenIn'    => ((string) $this->allConfig['hideManagers'] === '1') ? $this->userGroupModel->getHiddenManagerGroups($username) : [],
         'monitorAbs'  => null,
         'months'      => []
       ];
@@ -198,6 +191,7 @@ class CalendarViewMonthController extends BaseController
       'showWeekNumbers'          => $this->allConfig['showWeekNumbers'],
       'defgroupfilter'           => $defgroupfilter,
       'groups'                   => ($groupfilter === 'all' || $groupfilter === 'allbygroup') ? $this->groupModel->getAll() : $this->groupModel->getRowById($groupfilter),
+      'selectedGroup'            => ($groupfilter !== 'all' && $groupfilter !== 'allbygroup') ? (string) $groupfilter : '',
       'includeSummary'           => $this->allConfig['includeSummary'],
       'showSummary'              => $this->allConfig['showSummary'],
       'summaryAbsenceTextColor'  => $this->allConfig['summaryAbsenceTextColor'],

@@ -6,6 +6,7 @@ namespace App\Models;
 use PDO;
 use PDOException;
 use App\Core\Cache;
+use App\Core\AppPdo;
 
 /**
  * Database * DbModel
@@ -54,7 +55,7 @@ class DbModel
       PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
       PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ];
-    $this->db = new PDO($dsn, $user, $password, $options);
+    $this->db = new AppPdo($dsn, $user, $password, $options);
 
     /**
      * Database settings
@@ -195,7 +196,8 @@ class DbModel
       try {
         $val = $this->db->getAttribute(constant($constName));
         if (is_array($val) || is_object($val)) {
-          $val = json_encode($val, JSON_UNESCAPED_UNICODE);
+          $encoded = json_encode($val, JSON_UNESCAPED_UNICODE);
+          $val     = $encoded === false ? 'json error: ' . json_last_error_msg() : $encoded;
         }
         elseif ($val === false) {
           $val = 'false';
@@ -222,7 +224,7 @@ class DbModel
    * @return string
    */
   public function lastInsertId(): string {
-    return $this->db->lastInsertId();
+    return (string) $this->db->lastInsertId();
   }
 
   //---------------------------------------------------------------------------

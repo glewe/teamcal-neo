@@ -50,7 +50,7 @@ class Login2faController extends BaseController
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
 
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
         return;
       }
@@ -61,19 +61,24 @@ class Login2faController extends BaseController
       }
       else {
         $encryptedSecret = $this->userOptionModel->read($uname, 'secret');
-        if (substr($encryptedSecret, 0, 3) === 'v2:') {
-          $data       = base64_decode(substr($encryptedSecret, 3));
-          $ivLen      = openssl_cipher_iv_length('AES-256-CBC');
-          $iv         = substr($data, 0, $ivLen);
-          $ciphertext = substr($data, $ivLen);
-          $key        = hash('sha256', APP_LIC_KEY, true);
-          $userSecret = openssl_decrypt($ciphertext, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
-        }
-        else {
-          $userSecret = openssl_decrypt($encryptedSecret, 'AES-128-ECB', APP_LIC_KEY);
+        $userSecret      = false;
+        if (is_string($encryptedSecret)) {
+          if (substr($encryptedSecret, 0, 3) === 'v2:') {
+            $data   = base64_decode(substr($encryptedSecret, 3), true);
+            $ivLen  = openssl_cipher_iv_length('AES-256-CBC');
+            if ($data !== false && $ivLen !== false && strlen($data) > $ivLen) {
+              $iv         = substr($data, 0, $ivLen);
+              $ciphertext = substr($data, $ivLen);
+              $key        = hash('sha256', APP_LIC_KEY, true);
+              $userSecret = openssl_decrypt($ciphertext, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+            }
+          }
+          else {
+            $userSecret = openssl_decrypt($encryptedSecret, 'AES-128-ECB', APP_LIC_KEY);
+          }
         }
         $totp = $_POST['totp'];
-        if ($tfa->verifyCode($userSecret, $totp)) {
+        if (is_string($userSecret) && $tfa->verifyCode($userSecret, $totp)) {
           $this->loginModel->loginUser($uname, $pword);
           $this->logModel->logEvent('logLogin', $uname, 'log_login_success');
           unset($_SESSION['2fa_user'], $_SESSION['2fa_pword']);

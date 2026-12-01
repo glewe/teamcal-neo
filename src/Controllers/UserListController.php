@@ -62,7 +62,7 @@ class UserListController extends BaseController
       $_POST = sanitize($_POST);
 
       // CSRF Check
-      if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== ($_SESSION['csrf_token'] ?? '')) {
+      if (!$this->validCsrfToken()) {
         \App\Helpers\LanguageLoader::loadForController('alert');
         $this->renderAlert(
           'warning',
@@ -125,7 +125,7 @@ class UserListController extends BaseController
     if (isset($_POST['btn_filter'])) {
 
       if (isset($_POST['sel_searchGroup']) && $_POST['sel_searchGroup'] !== "All") {
-        $searchGroup             = sanitize($_POST['sel_searchGroup']);
+        $searchGroup             = sanitizeParam($_POST['sel_searchGroup']);
         $viewData['searchGroup'] = $searchGroup;
         $groupMembers            = $this->userGroupModel->getAllforGroup((string) $searchGroup);
         $groupUsernames          = array_column($groupMembers, 'username');
@@ -135,7 +135,7 @@ class UserListController extends BaseController
       }
 
       if (isset($_POST['sel_searchRole']) && $_POST['sel_searchRole'] !== "All") {
-        $searchRole             = sanitize($_POST['sel_searchRole']);
+        $searchRole             = sanitizeParam($_POST['sel_searchRole']);
         $viewData['searchRole'] = $searchRole;
         $users                  = array_filter($users, function ($user) use ($searchRole) {
           return $user['role_id'] == $searchRole;
@@ -346,7 +346,7 @@ class UserListController extends BaseController
     foreach ($selected_users as $su => $value) {
       $this->userModel->findByName($value);
       $token          = bin2hex(random_bytes(32));
-      $expiryDateTime = date('YmdHis', strtotime(date('YmdHis') . ' +1 day'));
+      $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
       $this->userOptionModel->save($this->userModel->username, 'pwdToken', $token);
       $this->userOptionModel->save($this->userModel->username, 'pwdTokenExpiry', $expiryDateTime);
       sendPasswordResetMail($this->userModel->email, $this->userModel->username, $this->userModel->lastname, $this->userModel->firstname, $token);

@@ -219,8 +219,8 @@ class LanguageLoader
     }
 
     // Get all language files from both directories
-    $lang1Files = glob("$lang1Dir/*.php");
-    $lang2Files = glob("$lang2Dir/*.php");
+    $lang1Files = glob("$lang1Dir/*.php") ?: [];
+    $lang2Files = glob("$lang2Dir/*.php") ?: [];
 
     $lang1FileNames = array_map('basename', $lang1Files);
     $lang2FileNames = array_map('basename', $lang2Files);
@@ -534,7 +534,7 @@ class LanguageLoader
     // Split file mode: scan for directories with core.php
     $languageDir = WEBSITE_ROOT . '/resources/languages';
     if (is_dir($languageDir)) {
-      $dirs = glob("$languageDir/*", GLOB_ONLYDIR);
+      $dirs = glob("$languageDir/*", GLOB_ONLYDIR) ?: [];
       foreach ($dirs as $dir) {
         $langCode = basename($dir);
         // Verify it's a valid language directory with core.php

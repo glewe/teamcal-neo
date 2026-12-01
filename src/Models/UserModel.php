@@ -40,7 +40,7 @@ class UserModel
   public string $oidc_sub         = '';
   public int    $bad_logins_start = 0;
 
-  private ?PDO   $db            = null;
+  private PDO    $db;
   private string $table         = '';
   private string $archive_table = '';
   private string $config_table       = '';
@@ -132,18 +132,14 @@ class UserModel
     else {
       $query = $this->db->prepare('SELECT COUNT(*) FROM ' . $this->table . ' WHERE hidden = 0');
     }
-    $result = $query->execute();
-    if ($result) {
-      if ($countAdmin) {
-        return $query->fetchColumn();
-      }
-      else {
-        return $query->fetchColumn() - 1;
-      }
-    }
-    else {
+    if (!$query->execute()) {
       return 0;
     }
+    $count = $query->fetchColumn();
+    if ($count === false) {
+      return 0;
+    }
+    return (int) $count - ($countAdmin ? 0 : 1);
   }
 
   //---------------------------------------------------------------------------
@@ -239,10 +235,7 @@ class UserModel
     else {
       $table = $this->table;
     }
-    $query = $this->db->prepare('SELECT COUNT(*) FROM ' . $table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    return $result && $query->fetchColumn();
+    return UserLookup::row($this->db, $table, $username) !== null;
   }
 
   //---------------------------------------------------------------------------
@@ -261,10 +254,8 @@ class UserModel
     else {
       $table = $this->table;
     }
-    $query = $this->db->prepare('SELECT * FROM ' . $table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $table, $username);
+    if ($row !== null) {
       $this->id              = (int) $row['id'];
       $this->username       = $row['username'];
       $this->password       = $row['password'];
@@ -419,6 +410,7 @@ class UserModel
         $records[] = $row;
       }
     }
+    UserLookup::prime($this->db, $table, $records);
     return $records;
   }
 
@@ -450,20 +442,18 @@ class UserModel
    *
    * @param string $role Role ID
    *
-   * @return array<int, array<string, mixed>>|false
+   * @return array<int, array<string, mixed>>
    */
-  public function getAllForRole(string $role): array|false {
+  public function getAllForRole(string $role): array {
     $records = array();
     $query   = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE role_id = :role ORDER BY LOWER(lastname) ASC, LOWER(firstname) ASC');
     $query->bindParam(':role', $role);
-    $result = $query->execute();
-    if ($result) {
+    if ($query->execute()) {
       while ($row = $query->fetch()) {
         $records[] = $row;
       }
-      return $records;
     }
-    return false;
+    return $records;
   }
 
   //---------------------------------------------------------------------------
@@ -518,6 +508,7 @@ class UserModel
         $records[] = $row;
       }
     }
+    UserLookup::prime($this->db, $table, $records);
     return $records;
   }
 
@@ -545,7 +536,21 @@ class UserModel
     $query->bindParam(':search3', $searchTerm);
     $query->execute();
 
-    return $query->fetchAll(PDO::FETCH_ASSOC);
+    $records = $query->fetchAll(PDO::FETCH_ASSOC);
+    UserLookup::prime($this->db, $table, $records);
+    return $records;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Puts full user rows (as returned by getAll*()) back into the request
+   * cache, e.g. after a write cleared it, so per-user lookups of these users
+   * need no query.
+   *
+   * @param iterable<array<string, mixed>> $rows Full rows of the live users table
+   */
+  public function preload(iterable $rows): void {
+    UserLookup::prime($this->db, $this->table, $rows);
   }
 
   //---------------------------------------------------------------------------
@@ -587,10 +592,8 @@ class UserModel
    * @return string Email address or empty
    */
   public function getEmail(string $username): string {
-    $query = $this->db->prepare('SELECT email FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       return $row['email'];
     }
     return '';
@@ -605,10 +608,8 @@ class UserModel
    * @return string Fullname or empty
    */
   public function getFullname(string $username): string {
-    $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       if (strlen($row['firstname'])) {
         $fullname = $row['firstname'];
         if (strlen($row['lastname'])) {
@@ -637,10 +638,8 @@ class UserModel
    * @return string Lastname, Firtsname or empty
    */
   public function getLastFirst(string $username): string {
-    $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       if (strlen($row['lastname'])) {
         $lastfirst = $row['lastname'];
         if (strlen($row['firstname'])) {
@@ -669,10 +668,8 @@ class UserModel
    * @return string Role or empty
    */
   public function getRole(string $username): string {
-    $query = $this->db->prepare('SELECT role_id FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       return (string) $row['role_id'];
     }
     return '';
@@ -706,10 +703,8 @@ class UserModel
    * @return bool True or False
    */
   public function hasRole(string $username, string $role): bool {
-    $query = $this->db->prepare('SELECT role_id FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       return $row['role_id'] == $role;
     }
     return false;
@@ -724,10 +719,8 @@ class UserModel
    * @return bool|int True or False
    */
   public function isHidden(string $username): bool|int {
-    $query = $this->db->prepare('SELECT hidden FROM ' . $this->table . ' WHERE username = :username');
-    $query->bindParam(':username', $username);
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
+    $row = UserLookup::row($this->db, $this->table, $username);
+    if ($row !== null) {
       return $row['hidden'];
     }
     return true;
@@ -914,11 +907,14 @@ class UserModel
    * @return bool|int|string Query result
    */
   private function useOrderKey(): bool|int|string {
-    $query  = $this->db->prepare("SELECT value FROM {$this->config_table} WHERE name = 'sortByOrderKey'");
-    $result = $query->execute();
-    if ($result && $row = $query->fetch()) {
-      return $row['value'];
-    }
-    return false;
+    $load = function (): bool|int|string {
+      $query  = $this->db->prepare("SELECT value FROM {$this->config_table} WHERE name = 'sortByOrderKey'");
+      $result = $query->execute();
+      if ($result && $row = $query->fetch()) {
+        return $row['value'];
+      }
+      return false;
+    };
+    return $this->db instanceof \App\Core\AppPdo ? $this->db->cache->remember('config:' . $this->config_table . ':sortByOrderKey', $load) : $load();
   }
 }
