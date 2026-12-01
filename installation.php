@@ -421,6 +421,103 @@ function writeEnv(string $var, string $value, string $file = '.env'): bool {
   return (bool) file_put_contents($file, $content);
 }
 
+//-----------------------------------------------------------------------------
+/**
+ * Tests the database connection parameters posted by the "Test Database"
+ * button and returns an HTML status message.
+ *
+ * This lives in the installation script (and not in a separate endpoint under
+ * src/) because src/ is not reachable from the browser, and because the check
+ * must only be available while the installation has not been executed.
+ *
+ * @param array<string,mixed> $req The request parameters
+ *
+ * @return string HTML alert(s)
+ */
+function checkInstallDb(array $req): string {
+  $server   = trim((string) ($req['server'] ?? ''));
+  $database = trim((string) ($req['db'] ?? ''));
+  $user     = trim((string) ($req['user'] ?? ''));
+  $pass     = (string) ($req['pass'] ?? '');
+  $prefix   = trim((string) ($req['prefix'] ?? ''));
+  $port     = trim((string) ($req['port'] ?? ''));
+  $socket   = trim((string) ($req['socket'] ?? ''));
+
+  $fail = static fn(string $text): string => "<div class='alert alert-danger'><h5>Database Check</h5><p>" . htmlspecialchars($text, ENT_QUOTES) . "</p></div>";
+
+  if ($server === '' || $database === '' || $user === '') {
+    return $fail('You need to provide at least the database server, name and user.');
+  }
+  if (!preg_match('/^[a-zA-Z0-9.-]+$/', $server) || strlen($server) > 255) {
+    return $fail('Invalid server hostname.');
+  }
+  if (!preg_match('/^\w+$/', $database) || strlen($database) > 64) {
+    return $fail('Invalid database name.');
+  }
+  if ($prefix !== '' && !preg_match('/^[a-zA-Z_]\w{0,63}$/', $prefix)) {
+    return $fail('Invalid table name prefix.');
+  }
+  if ($port !== '' && (!ctype_digit($port) || (int) $port < 1 || (int) $port > 65535)) {
+    return $fail('Invalid port.');
+  }
+  if ($socket !== '' && (strlen($socket) > 255 || str_contains($socket, ';'))) {
+    return $fail('Invalid socket.');
+  }
+  if (strlen($user) > 80) {
+    return $fail('Username too long.');
+  }
+
+  try {
+    if ($socket !== '') {
+      $dsn = 'mysql:unix_socket=' . $socket . ';dbname=' . $database . ';charset=utf8mb4';
+    }
+    else {
+      $dsn = 'mysql:host=' . $server . ($port !== '' ? ';port=' . $port : '') . ';dbname=' . $database . ';charset=utf8mb4';
+    }
+    $pdo = new PDO($dsn, $user, $pass, [
+      PDO::ATTR_TIMEOUT          => 5,
+      PDO::ATTR_ERRMODE          => PDO::ERRMODE_EXCEPTION,
+      PDO::ATTR_EMULATE_PREPARES => false,
+    ]);
+
+    $query = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = :db");
+    $query->execute(['db' => $database]);
+    if ((int) $query->fetchColumn() === 0) {
+      return "<div class='alert alert-success'><h5>Database Check</h5><p>The database exists and is empty.</p></div>";
+    }
+
+    $msg   = "<div class='alert alert-warning'><h5>Database Check</h5><p>The database exists but is not empty.</p></div>";
+    $query = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = :db AND table_name LIKE :prefix");
+    $query->execute(['db' => $database, 'prefix' => str_replace('_', '\\_', $prefix) . '%']);
+    $prefixed = (int) $query->fetchColumn();
+    if ($prefixed > 0) {
+      $msg .= "<div class='alert alert-warning'><h5>Table Check</h5><p>Tables with the given prefix exist (" . $prefixed . ").</p></div>";
+    }
+    else {
+      $msg .= "<div class='alert alert-success'><h5>Table Check</h5><p>Tables with the given prefix do not exist (0).</p></div>";
+    }
+    return $msg;
+  } catch (PDOException $e) {
+    // Log the actual error for debugging but do not expose it to the browser
+    error_log('Database connection error in installation.php: ' . $e->getMessage());
+    return $fail('Failed to connect to the database. Please check your connection parameters.');
+  }
+}
+
+//=============================================================================
+//
+// DATABASE TEST (Ajax)
+//
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_GET['action'] ?? '') === 'checkdb') {
+  header('Content-Type: text/html; charset=utf-8');
+  header('Cache-Control: no-store');
+  if (APP_INSTALLED <> '0') {
+    http_response_code(403);
+    exit("<div class='alert alert-danger'><h5>Database Check</h5><p>The installation was already executed.</p></div>");
+  }
+  exit(checkInstallDb($_POST));
+}
+
 //=============================================================================
 //
 // VARIABLES
@@ -612,10 +709,10 @@ if (!$installationComplete && APP_INSTALLED <> '0') {
   <meta http-equiv="Content-type" content="text/html;charset=utf8">
   <meta charset="utf-8">
   <link rel="stylesheet" href="public/themes/bootstrap/<?= BOOTSTRAP_VER ?>/css/bootstrap.min.css">
-  <link rel="stylesheet" href="public/css/teamcalneo.min.css">
+  <link rel="stylesheet" href="public/css/teamcalneo.min.css?v=<?= (int) @filemtime(WEBSITE_ROOT . '/public/css/teamcalneo.min.css') ?>">
   <link rel="shortcut icon" href="public/images/icons/tcn-icon-16.png">
   <link rel="stylesheet" href="public/fonts/font-awesome/<?= FONTAWESOME_VER ?>/css/all.min.css">
-  <script src="public/js/teamcalneo.min.js"></script>
+  <script src="public/js/teamcalneo.min.js?v=<?= (int) @filemtime(WEBSITE_ROOT . '/public/js/teamcalneo.min.js') ?>"></script>
   <script src="public/js/jquery/jquery-<?= JQUERY_VER ?>.min.js"></script>
   <script src="public/js/jquery/ui/<?= JQUERY_UI_VER ?>/jquery-ui.min.js"></script>
   <script src="public/themes/bootstrap/<?= BOOTSTRAP_VER ?>/js/bootstrap.bundle.min.js"></script>

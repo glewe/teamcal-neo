@@ -2,6 +2,44 @@
 $releases = [
   //---------------------------------------------------------------------------
   [
+    'version' => '6.1.0',
+    'date' => '2026-12-01',
+    'info' => 'Performance and security release. Same look and features as 6.0, much faster on large calendars. One new database index (see doc/UPGRADEINFO.md). Requires 6.0.x, PHP 8.2+ and MariaDB 10.4+ / MySQL 8.0+',
+    'bugfixes' => [
+      [ 'summary' => 'Fix the user and event search of the log filter having no effect', 'issue' => '' ],
+      [ 'summary' => 'Fix "All (by group)" group filter showing a flat list when the default group filter is "All"', 'issue' => '' ],
+      [ 'summary' => 'Fix "Hide Managers in All-by-Group and Group Display" having no effect in the display of a single group', 'issue' => '' ],
+      [ 'summary' => 'Fix HTTP 500 on the Attachments page when a file in the upload folder has no database record', 'issue' => '' ],
+      [ 'summary' => 'Fix missing styles on the error pages for a missing PHP extension or a missing installation', 'issue' => '' ],
+      [ 'summary' => 'Fix the log statistics loading Chart.js from a fixed version folder', 'issue' => '' ],
+      [ 'summary' => 'Fix the absence and presence statistics for a single group showing an empty bar', 'issue' => '' ],
+      [ 'summary' => 'Fix upgrade instructions deleting the upload folder with avatars and attachments', 'issue' => '' ],
+    ],
+    'features' => [
+    ],
+    'improvements' => [
+      [ 'summary' => 'Load calendar data with a small, fixed number of queries per page, independent of the number of users (month view with 200 users: 2.2 s -> 0.13 s, year view: 188 ms -> 21 ms)', 'issue' => '' ],
+      [ 'summary' => 'Cache configuration, permissions, users, groups, memberships and options per request instead of querying them for every check', 'issue' => '' ],
+      [ 'summary' => 'Compute statistics, remainder and absence counts with aggregate queries (statistics trends: 4.7 s -> 0.13 s)', 'issue' => '' ],
+      [ 'summary' => 'Load the log page by page from the server instead of rendering all events at once (50,000 events: 2.1 s -> 0.06 s)', 'issue' => '' ],
+      [ 'summary' => 'Cache the license server answer for 24 hours, so admin pages no longer wait for it', 'issue' => '' ],
+      [ 'summary' => 'Add a covering index on the absence days for the calendar, statistics and remainder queries', 'issue' => '' ],
+      [ 'summary' => 'Keep compiled templates per version and build, so templates of an older version are never used after an upgrade', 'issue' => '' ],
+      [ 'summary' => 'Send cache headers for static files and versioned links for the application CSS and JS', 'issue' => '' ],
+      [ 'summary' => 'Escape user text in form fields and in the day notes of the calendar editor', 'issue' => '' ],
+      [ 'summary' => 'Harden the login cookie (rejected for locked accounts, bound to the password, SameSite) and renew the session id at login', 'issue' => '' ],
+      [ 'summary' => 'Use constant-time CSRF token checks on every form', 'issue' => '' ],
+      [ 'summary' => 'Send nosniff, Referrer-Policy and Content-Security-Policy headers', 'issue' => '' ],
+      [ 'summary' => 'Limit password reset mails to one per account every 5 minutes, and only for the matching e-mail address', 'issue' => '' ],
+      [ 'summary' => 'Never execute scripts in the upload folder', 'issue' => '' ],
+      [ 'summary' => 'Update Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Chart.js 4.6.2, Coloris 0.26.0, Font Awesome 7.3.1, jQuery 4.1.0 and all Composer packages', 'issue' => '' ],
+    ],
+    'removals' => [
+      [ 'summary' => 'Remove unused library files (single icon SVGs, sources, source maps, demo files, html5shiv, respond.js, Popper); the installation shrinks from about 16,000 to about 3,000 files', 'issue' => '' ],
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
     'version' => '6.0.2',
     'date' => '2026-11-30',
     'info' => 'Bugfix and improvement release',

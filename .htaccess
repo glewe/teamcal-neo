@@ -20,6 +20,17 @@ Options -Indexes
   Require all denied
 </FilesMatch>
 
+# Browser caching of static files. Library paths carry their version
+# (public/addons/<name>/<version>/), and the application's own CSS and JS are
+# linked with ?v=<version>, so a release always loads fresh copies. Uploaded
+# files keep their names when replaced: public/upload/.htaccess removes the
+# header again.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|woff2?|ttf|eot|svg|png|jpe?g|gif|ico|webp)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteRule ^(cache|config|doc|resources|sql|src|temp|tests|tools|vendor|views)(/|$) - [F,L]

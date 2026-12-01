@@ -39,6 +39,14 @@ if (file_exists(__DIR__ . '/.env')) {
 $envProductionMode = (isset($_ENV['APP_ENV']) && $_ENV['APP_ENV'] === 'production');
 define('PRODUCTION_MODE', $envProductionMode);
 
+//-----------------------------------------------------------------------------
+// Request profiling (development only): APP_PROFILE=1 in .env adds query
+// counts and timings to every response. See App\Core\Profiler.
+//
+if (($_ENV['APP_PROFILE'] ?? '') === '1') {
+  App\Core\Profiler::enable($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+}
+
 if (PRODUCTION_MODE) {
   error_reporting(0);
   ini_set('display_errors', '0');
@@ -62,6 +70,8 @@ if (session_status() === PHP_SESSION_NONE) {
     'httponly' => true,
     'samesite' => 'Lax'
   ]);
+  // Reject session ids the server did not create (session fixation)
+  ini_set('session.use_strict_mode', '1');
   session_start();
 }
 
@@ -77,6 +87,20 @@ if (empty($_SESSION['csrf_token'])) {
 //
 define('VALID_ROOT', 1);
 define('WEBSITE_ROOT', __DIR__);
+
+//-----------------------------------------------------------------------------
+/**
+ * Stylesheet tag for the error pages below, which run before the configuration
+ * (and with it BOOTSTRAP_VER) is loaded: the newest bundled Bootstrap.
+ */
+function errorPageStylesheet(): string {
+  $files = glob(WEBSITE_ROOT . '/public/themes/bootstrap/*/css/bootstrap.min.css') ?: [];
+  if ($files === []) {
+    return '';
+  }
+  natsort($files);
+  return '<link rel="stylesheet" href="public/themes/bootstrap/' . basename(dirname((string) end($files), 2)) . '/css/bootstrap.min.css">';
+}
 
 //-----------------------------------------------------------------------------
 // CHECK REQUIRED PHP EXTENSIONS
@@ -98,7 +122,7 @@ if ($missingExtensions) {
   <head>
     <title>TeamCal Neo Error</title>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="public/themes/bootstrap/bootstrap.min.css">
+    ' . errorPageStylesheet() . '
   </head>
   <body>
   <div class="container content" style="padding-left: 4px; padding-right: 4px;">
@@ -181,7 +205,7 @@ elseif (!APP_INSTALLED) {
   <head>
     <title>TeamCal Neo Error</title>
     <meta charset="utf-8">
-    <link rel="stylesheet" href="public/themes/bootstrap/bootstrap.min.css">
+    ' . errorPageStylesheet() . '
   </head>
   <body>
   <div class="container content" style="padding-left: 4px; padding-right: 4px;">
@@ -265,7 +289,10 @@ $container->set('LANG', function () {
 $container->set('TemplateEngine', function () {
   global $allConfig;
   $options = [
-    'cache'       => WEBSITE_ROOT . '/temp/twig',
+    // One folder per version and build: in production Twig does not check the template files
+    // for changes, so after an upgrade the compiled templates of the old version would be served
+    // if they were not deleted (the FTP account often cannot delete files written by PHP).
+    'cache'       => WEBSITE_ROOT . '/temp/twig/' . preg_replace('/[^0-9A-Za-z.-]/', '', APP_VER . '-' . APP_BUILD),
     'debug'       => !PRODUCTION_MODE,
     'auto_reload' => !PRODUCTION_MODE,
   ];
@@ -320,7 +347,8 @@ $container->set('CalendarMonthBuilderService', function ($c) {
     $c->get('AbsenceService'),
     $c->get('allConfig'),
     $c->get('CONF'),
-    $c->get('LANG')
+    $c->get('LANG'),
+    $c->get('AllowanceModel')
   );
 });
 
@@ -699,6 +727,15 @@ if ($allConfig['noCaching']) {
   header("Pragma: no-cache");
   header("Expires: 0");
 }
+
+// Security headers. The pages use inline scripts and styles, so the Content
+// Security Policy restricts only what does not depend on them: no framing by
+// other sites, no plugins, no <base> tag injection, forms submit to this site.
+// (Framing is limited by frame-ancestors; no X-Frame-Options here, many servers already send
+// one, and two of them can make browsers ignore the header.)
+header("X-Content-Type-Options: nosniff");
+header("Referrer-Policy: strict-origin-when-cross-origin");
+header("Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
 
 // Initialize Router
 $router = new Router($container);

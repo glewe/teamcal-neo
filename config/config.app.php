@@ -114,7 +114,7 @@ define('DEBUG_LANGUAGE', false);
  * Powerful, extensible, and feature-packed frontend toolkit.
  * https://getbootstrap.com/
  */
-define('BOOTSTRAP_VER', "5.3.8");
+define('BOOTSTRAP_VER', "5.3.9");
 
 /**
  * Bootstrap Icons
@@ -122,7 +122,7 @@ define('BOOTSTRAP_VER', "5.3.8");
  * Free, high quality, open source icon library with over 2,000 icons.
  * https://icons.getbootstrap.com/
  */
-define('BOOTSTRAP_ICONS_VER', "1.13.1");
+define('BOOTSTRAP_ICONS_VER', "1.13.2");
 
 /**
  * Chart.js
@@ -130,7 +130,7 @@ define('BOOTSTRAP_ICONS_VER', "1.13.1");
  * Simple yet flexible JavaScript charting for designers & developers
  * https://www.chartjs.org/
  */
-define('CHARTJS_VER', "4.5.1");
+define('CHARTJS_VER', "4.6.2");
 
 /**
  * Summernote (because Ckeditor5 still sucks)
@@ -146,7 +146,7 @@ define('SUMMERNOTE_VER', "0.9.1");
  * Elegant Color Picker for the Modern Web
  * https://coloris.js.org/
  */
-define('COLORIS_VER', "0.25.0");
+define('COLORIS_VER', "0.26.0");
 
 /**
  * Cookie Consent by Silktide
@@ -169,7 +169,7 @@ define('DATATABLES_VER', "2.3.8");
  * The internet's favorite icon library & toolkit.
  * https://fontawesome.com/
  */
-define('FONTAWESOME_VER', "7.2.0");
+define('FONTAWESOME_VER', "7.3.1");
 
 /**
  * jQuery
@@ -177,7 +177,7 @@ define('FONTAWESOME_VER', "7.2.0");
  * jQuery is a fast, small, and feature-rich JavaScript library.
  * https://jquery.com/
  */
-define('JQUERY_VER', "4.0.0");
+define('JQUERY_VER', "4.1.0");
 
 /**
  * jQuery UI
@@ -308,9 +308,9 @@ else {
  * !Do not change anything below this line. It is protected by the license agreement!
  */
 define('APP_NAME', "TeamCal Neo");
-define('APP_VER', "6.0.2");
-define('APP_BUILD', "129");
-define('APP_DATE', "2026-11-30");
+define('APP_VER', "6.1.0");
+define('APP_BUILD', "132");
+define('APP_DATE', "2026-12-01");
 define('APP_YEAR', "2014-" . date('Y'));
 define('APP_AUTHOR', "George Lewe");
 define('APP_URL', "https://www.lewe.com");

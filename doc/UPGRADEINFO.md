@@ -1,5 +1,87 @@
 # TeamCal Neo Upgrade Information
 
+## [6.0.x] -> [6.1.0]
+
+6.1.0 keeps the look, the features and the data of 6.0. Under the hood the pages load
+their data with far fewer database queries, so large calendars open many times faster.
+The database gets one new index; there are no other database changes.
+
+**Requirements:** unchanged from 6.0 (PHP 8.2 or newer, MariaDB 10.4+ or MySQL 8.0+).
+You can upgrade from any 6.0.x version. Older versions: upgrade to 6.0.x first.
+
+### Before you start
+
+1. **Back up your files and your database.** In phpMyAdmin: select your database, click
+   **Export**, choose **Custom** and save the `.sql` file. Download the whole TeamCal Neo
+   folder with your FTP client. This backup is also your way back (see below).
+2. Optional: switch on *Under maintenance* (Administration -> System Settings) so that
+   nobody works in the calendar while you upgrade.
+
+### Replace the files
+
+3. Delete all files and folders from your TeamCal Neo installation directory, **except**:
+   - the `.env` file (your database connection and secrets), and
+   - the folder `public/upload` (your users' avatars and attachments).
+
+   This also removes the folders `temp` and `cache`. They hold the compiled page templates
+   and cached data of 6.0, which must not be used by 6.1. If your FTP client cannot delete
+   some files in them (on some servers PHP owns them), leave them; step 9 takes care of it.
+4. Download the new release and unzip all files into the same directory.
+   **Make sure the `.htaccess` files are uploaded too.** Many FTP clients hide files
+   starting with a dot.
+   If your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
+   Your own files stay as they are. The release only adds a new `public/upload/.htaccess`,
+   which stops the server from running scripts in the upload folder.
+5. Delete `installation.php` from the root directory.
+6. TeamCal Neo writes to the folders `cache`, `temp` and `temp/twig`. On most shared
+   hosting (for example IONOS) PHP runs as your FTP user, and nothing needs to be done.
+   If PHP runs as another user (for example on a NAS or your own server), make these three
+   folders writable for it again, as after the installation (in your FTP client, for
+   example permissions 775 or 777). Otherwise the pages show
+   "Unable to create the cache directory".
+
+### Update the database
+
+7. Add the new index. Use **one** of these ways:
+   - **No command line (most hosting packages):** log in as administrator, open
+     **Administration -> Database Maintenance**, tab **Repair**, tick
+     **Database Structure** and click **Repair**. The check reports the missing index
+     `idx_day_user_absence` in the table `absence_days`. Click **Fix** to add it.
+   - **Command line (SSH):** in the TeamCal Neo folder run
+     `php sql/migrate_6.0.x_to_6.1.0.php --dry-run` to see what will be done, then
+     `php sql/migrate_6.0.x_to_6.1.0.php --confirm-backup`. The script checks that the
+     database is a 6.0 database, and it can be run again safely.
+   - **phpMyAdmin:** run the two statements in `sql/update_6.0.x_to_6.1.0.sql`. Replace the
+     table prefix `tcneo_` first if your `DB_PREFIX` in `.env` is different.
+
+   TeamCal Neo also works without the index, only slower on large calendars.
+
+### Check
+
+8. Open TeamCal Neo, log in as administrator and check that **About** shows version 6.1.0.
+   Open the calendar, the year view, the statistics and the log.
+9. If any page looks broken or shows old content, open
+   **Administration -> System Settings**, tab **System**, and click **Clear Cache**.
+   (6.1 keeps its compiled templates in a folder of its own, `temp/twig/6.1.0-<build>`,
+   so templates left over from 6.0 are not used even if they could not be deleted.
+   You may delete the other folders in `temp/twig` at any time.)
+10. Switch *Under maintenance* off again, if you switched it on.
+
+### What changes for your users
+
+- Nothing visible. Pages show the same content and look as in 6.0, only faster.
+- **Log page:** the events are now loaded page by page from the server. The `#` column
+  numbers the events in the current sort order, and the table search finds the search term
+  as one phrase (in date, type, user, IP address and event text).
+
+### Going back to 6.0
+
+Restore the backup from step 1: put back the files you downloaded, and import the `.sql`
+file in phpMyAdmin (this replaces the tables, including the new index). The new index
+alone does not stop 6.0 from working, so a 6.0 file set also runs on the upgraded
+database. Data entered in 6.1 after the upgrade is kept that way, but is lost when you
+import the backup.
+
 ## [6.0.1] -> [6.0.2]
 
 > **Security improvement.** This version adds `.htaccess` files that stop Apache from
@@ -8,7 +90,7 @@
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
    **Make sure the `.htaccess` files are uploaded too.** Many FTP clients hide files
    starting with a dot. Besides the one in the root directory, the folders `cache`,
@@ -27,7 +109,7 @@
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. Delete `installation.php` from the root directory.
 
@@ -124,7 +206,7 @@ remove them.
    old tables, but a full backup is the only complete safety net.
 2. Make sure nobody is using TeamCal Neo while you upgrade.
 3. Keep a copy of your `.env` file.
-4. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+4. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 5. Download the new release and unzip all files into the same directory.
 6. From the installation directory, check whether your database can be migrated. This changes nothing:
    ```
@@ -167,7 +249,7 @@ remove them.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. Run the database upgrade script using phpMyAdmin or any other database management tool:
    ```
@@ -202,7 +284,7 @@ remove them.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. Delete `installation.php` from the root directory.
 
@@ -216,7 +298,7 @@ remove them.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. **(Only if you previously set `APPLICATION_URL` in `config/config.app.php`)** Add it to your `.env` file instead (see `.env.example` for reference):
    ```
@@ -231,7 +313,7 @@ remove them.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. Delete `installation.php` from the root directory.
 
@@ -244,7 +326,7 @@ remove them.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
-3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file**.
+3. Delete all files and folders from your TeamCal Neo installation directory, **except the `.env` file and the folder `public/upload`** (your avatars and attachments). When you upload the new release and your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. Run the database upgrade script using phpMyAdmin or any other database management tool:
    ```
@@ -272,7 +354,9 @@ remove them.
 2. Keep a copy of your `.env` file (it holds your database credentials and will
    be preserved, but a backup is always good practice).
 3. Delete all files and folders from your TeamCal Neo installation directory,
-   **except the `.env` file**.
+   **except the `.env` file and the folder `public/upload`** (your avatars and attachments).
+   When you upload the new release and your FTP client asks whether to overwrite files in
+   `public/upload`, choose **skip**.
 4. Download the new release and unzip all files into the same directory.
 5. **(LDAP users only)** If you use LDAP authentication, migrate your settings
    from the old `config/config.app.php` backup into `.env`. Add the following

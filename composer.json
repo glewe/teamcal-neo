@@ -1,10 +1,10 @@
 {
   "name": "glewe/teamcal-neo",
-  "version": "6.0.2",
-  "build": "129",
+  "version": "6.1.0",
+  "build": "132",
   "description": "A web application of a day-based calendar and scheduling tool.",
   "type": "project",
-  "license": "GPL-3.0-or-later (see LICENSE file)",
+  "license": "GPL-3.0-or-later",
   "authors": [
     {
       "name": "George Lewe",
@@ -16,14 +16,18 @@
   "require": {
     "php": ">=8.2",
     "ext-ctype": "*",
+    "ext-curl": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*",
     "ext-pdo": "*",
-    "matthiasmullie/minify": "^1.3",
-    "phpmailer/phpmailer": "^7.0",
+    "ext-pdo_mysql": "*",
+    "phpmailer/phpmailer": "^7.3",
     "robthree/twofactorauth": "^3.0",
-    "twig/twig": "^3.27.1",
-    "vlucas/phpdotenv": "^5.6",
+    "twig/twig": "^3.31.1",
+    "vlucas/phpdotenv": "^5.8",
     "ezyang/htmlpurifier": "^4.19",
-    "jumbojett/openid-connect-php": "^1.0"
+    "jumbojett/openid-connect-php": "^1.0",
+    "phpseclib/phpseclib": "^3.0.59"
   },
   "autoload": {
     "psr-4": {
