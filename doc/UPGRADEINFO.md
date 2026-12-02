@@ -322,7 +322,7 @@ remove them.
 ## [5.2.x] -> [5.3.0]
 
 > **New feature:** OIDC / Single Sign-On authentication via OpenID Connect.
-> See the [OIDC Authentication admin guide](https://lewe.gitbook.io/teamcal-neo/administration/oidc-authentication) for full configuration instructions.
+> See the [OIDC Authentication admin guide](https://book.lewe.com/teamcalneo/administration/oidc-authentication) for full configuration instructions.
 
 1. Backup your current files and database!
 2. Keep a copy of your `.env` file.
@@ -818,7 +818,7 @@ https://www.lewe.com/teamcal-neo
 Only update to TeamCal Neo 3 after you obtained a valid license. You can then
 activate and register your license from within your installation.
 This process is documented here:
-https://lewe.gitbook.io/teamcal-neo/readme/teamcal-neo-license
+https://book.lewe.com/teamcalneo/readme/teamcal-neo-license
 
 1. Go to Administration -> Framework Configuration -> Theme
    - Select the 'bootstrap' theme

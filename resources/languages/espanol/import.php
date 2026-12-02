@@ -14,7 +14,7 @@ if (!defined('VALID_ROOT')) {
  */
 $LANG['imp_title'] = 'Importación de Usuarios por CSV';
 $LANG['imp_file'] = 'Archivo CSV';
-$LANG['imp_alert_help'] = 'Encuentre la documentación de la importación por CSV <a href="https://lewe.gitbook.io/teamcal-neo/administration/users/user-import" target="_blank">aquí</a>.';
+$LANG['imp_alert_help'] = 'Encuentre la documentación de la importación por CSV <a href="https://book.lewe.com/teamcalneo/administration/users/user-import" target="_blank">aquí</a>.';
 $LANG['imp_alert_success'] = 'Importación CSV exitosa';
 $LANG['imp_alert_success_text'] = 'Se importaron con éxito %s usuarios.';
 $LANG['imp_file_comment'] = 'Suba su archivo CSV.';

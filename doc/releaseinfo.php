@@ -3,7 +3,7 @@ $releases = [
   //---------------------------------------------------------------------------
   [
     'version' => '6.1.0',
-    'date' => '2026-12-01',
+    'date' => '2026-12-02',
     'info' => 'Performance and security release. Same look and features as 6.0, much faster on large calendars. One new database index (see doc/UPGRADEINFO.md). Requires 6.0.x, PHP 8.2+ and MariaDB 10.4+ / MySQL 8.0+',
     'bugfixes' => [
       [ 'summary' => 'Fix the user and event search of the log filter having no effect', 'issue' => '' ],
@@ -16,6 +16,7 @@ $releases = [
       [ 'summary' => 'Fix upgrade instructions deleting the upload folder with avatars and attachments', 'issue' => '' ],
     ],
     'features' => [
+      [ 'summary' => 'Add a "Print PDF" button to the Year and Month calendar pages', 'issue' => '' ],
     ],
     'improvements' => [
       [ 'summary' => 'Load calendar data with a small, fixed number of queries per page, independent of the number of users (month view with 200 users: 2.2 s -> 0.13 s, year view: 188 ms -> 21 ms)', 'issue' => '' ],
@@ -33,9 +34,12 @@ $releases = [
       [ 'summary' => 'Limit password reset mails to one per account every 5 minutes, and only for the matching e-mail address', 'issue' => '' ],
       [ 'summary' => 'Never execute scripts in the upload folder', 'issue' => '' ],
       [ 'summary' => 'Update Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Chart.js 4.6.2, Coloris 0.26.0, Font Awesome 7.3.1, jQuery 4.1.0 and all Composer packages', 'issue' => '' ],
+      [ 'summary' => 'Use a light gray sidebar and navbar in the light theme instead of dark', 'issue' => '' ],
+      [ 'summary' => 'Rename the sidebar menu with the calendar options from "Administration" to "Configuration"', 'issue' => '' ],
+      [ 'summary' => 'Change the user manual link to the new base URL https://book.lewe.com/teamcalneo/', 'issue' => '' ],
     ],
     'removals' => [
-      [ 'summary' => 'Remove unused library files (single icon SVGs, sources, source maps, demo files, html5shiv, respond.js, Popper); the installation shrinks from about 16,000 to about 3,000 files', 'issue' => '' ],
+      [ 'summary' => 'Remove unused library files (single icon SVGs, sources, source maps, demo files, html5shiv, respond.js, Popper)', 'issue' => '' ],
     ],
   ],
   //---------------------------------------------------------------------------

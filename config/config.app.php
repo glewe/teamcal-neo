@@ -172,6 +172,14 @@ define('DATATABLES_VER', "2.3.8");
 define('FONTAWESOME_VER', "7.3.1");
 
 /**
+ * html2canvas-pro
+ *
+ * Renders DOM elements to a canvas (used for the PDF export of the calendar views).
+ * https://github.com/yorickshan/html2canvas-pro
+ */
+define('HTML2CANVAS_VER', "1.5.11");
+
+/**
  * jQuery
  *
  * jQuery is a fast, small, and feature-rich JavaScript library.
@@ -186,6 +194,14 @@ define('JQUERY_VER', "4.1.0");
  * https://jqueryui.com/
  */
 define('JQUERY_UI_VER', "1.14.2");
+
+/**
+ * jsPDF
+ *
+ * Client-side PDF generation (used for the PDF export of the calendar views).
+ * https://github.com/parallax/jsPDF
+ */
+define('JSPDF_VER', "3.0.3");
 
 /**
  * Magnific Popup
@@ -309,13 +325,13 @@ else {
  */
 define('APP_NAME', "TeamCal Neo");
 define('APP_VER', "6.1.0");
-define('APP_BUILD', "132");
-define('APP_DATE', "2026-12-01");
+define('APP_BUILD', "136");
+define('APP_DATE', "2026-12-02");
 define('APP_YEAR', "2014-" . date('Y'));
 define('APP_AUTHOR', "George Lewe");
 define('APP_URL', "https://www.lewe.com");
 define('APP_EMAIL', "george@lewe.com");
-define('APP_LICENSE', "https://lewe.gitbook.io/teamcal-neo/readme/teamcal-neo-license/");
+define('APP_LICENSE', "https://book.lewe.com/teamcalneo/readme/teamcal-neo-license/");
 define('APP_COPYRIGHT', "(c) " . APP_YEAR . " by " . APP_AUTHOR . " (" . APP_URL . ")");
 define('APP_POWERED', "Powered by " . APP_NAME . " " . APP_VER . " (Build " . APP_BUILD . ") &copy; " . APP_YEAR . " by <a href=\"https://www.lewe.com\" class=\"copyright\" target=\"_blank\">" . APP_AUTHOR . "</a>");
 define('APP_LIC_KEY', "5e091d9b9cbf36.90197318");

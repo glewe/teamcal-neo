@@ -249,6 +249,11 @@ $LANG['btn_role_list'] = 'Show Role List';
 $LANG['btn_save'] = 'Save';
 $LANG['btn_search'] = 'Search';
 $LANG['btn_select'] = 'Select';
+$LANG['btn_print_pdf'] = 'Print PDF';
+$LANG['pdf_created'] = 'Created by TeamCal Neo on %s';
+$LANG['pdf_page'] = 'Page %s of %s';
+$LANG['pdf_creating'] = 'Creating PDF...';
+$LANG['pdf_error'] = 'The PDF could not be created.';
 $LANG['btn_send'] = 'Send';
 $LANG['btn_setup2fa'] = 'Set up 2FA';
 $LANG['btn_shares'] = 'Shares...';
@@ -374,6 +379,7 @@ $LANG['lic_unregistered_help'] = 'Please contact the administrator to register t
 // Menu
 //
 $LANG['mnu_admin'] = 'Administration';
+$LANG['mnu_config'] = 'Configuration';
 $LANG['mnu_admin_absences'] = 'Absence Types';
 $LANG['mnu_admin_bulkedit'] = 'Allowances';
 $LANG['mnu_admin_calendaroptions'] = 'Calendar Options';

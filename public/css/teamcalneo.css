@@ -1298,15 +1298,15 @@ a.sidebar-link:hover,
 }
 
 [data-bs-theme="light"] #sidebar {
-  background-color: var(--bs-dark);
+  background-color: var(--bs-secondary-bg);
 }
 
 [data-bs-theme="light"] #sidebar:not(.expand) .sidebar-item .sidebar-dropdown {
-  background-color: var(--bs-dark);
+  background-color: var(--bs-secondary-bg);
 }
 
 [data-bs-theme="light"] #sidebar:not(.expand) .sidebar-item .sidebar-dropdown-bottom {
-  background-color: var(--bs-dark);
+  background-color: var(--bs-secondary-bg);
 }
 
 [data-bs-theme="light"] .sidebar-divider {
@@ -1373,7 +1373,7 @@ a.sidebar-link:hover,
 
 /* Light theme support for nested menus */
 [data-bs-theme="light"] #sidebar:not(.expand) .sidebar-dropdown .sidebar-dropdown-nested {
-  background-color: var(--bs-dark);
+  background-color: var(--bs-secondary-bg);
 }
 
 /**
@@ -1574,4 +1574,56 @@ a.sidebar-link:hover,
  */
 div.dt-container .dt-input {
   background-color: var(--bs-body-bg) !important;
+}
+
+/* Light theme: light gray sidebar and navbar */
+[data-bs-theme="light"] #sidebar i,
+[data-bs-theme="light"] a.sidebar-link,
+[data-bs-theme="light"] .sidebar-logo a,
+[data-bs-theme="light"] .sidebar-toggle {
+  color: var(--bs-body-color);
+}
+
+[data-bs-theme="light"] a.sidebar-link:hover,
+[data-bs-theme="light"] .sidebar-item:hover > a.sidebar-link,
+[data-bs-theme="light"] .sidebar-link[aria-expanded="true"] {
+  background-color: rgba(0, 0, 0, .06);
+}
+
+[data-bs-theme="light"] .navbar-dark,
+[data-bs-theme="light"] .navbar-dark .dropdown-menu {
+  background-color: var(--bs-secondary-bg) !important;
+}
+
+[data-bs-theme="light"] .navbar-dark {
+  --bs-navbar-color: rgba(0, 0, 0, .65);
+  --bs-navbar-hover-color: rgba(0, 0, 0, .9);
+  --bs-navbar-active-color: #000;
+  --bs-navbar-brand-color: #000;
+  --bs-navbar-brand-hover-color: #000;
+  --bs-navbar-toggler-border-color: rgba(0, 0, 0, .15);
+  --bs-navbar-toggler-icon-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%280, 0, 0, 0.65%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+}
+
+[data-bs-theme="light"] .navbar-dark .dropdown-menu {
+  --bs-dropdown-color: var(--bs-body-color);
+  --bs-dropdown-link-color: var(--bs-body-color);
+  --bs-dropdown-link-hover-bg: rgba(0, 0, 0, .06);
+}
+
+/* Sticky footer: footer sits at the bottom of the viewport on short pages */
+body.tcn-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+body.tcn-body > main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+body.tcn-body > main > .tcn-content {
+  flex: 1 0 auto;
 }

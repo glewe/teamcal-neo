@@ -39,6 +39,10 @@
   <button type="button" class="btn btn-warning" tabindex="{{ nextTabindex() }}" data-bs-toggle="modal" data-bs-target="#modalSelectAbsence">{{ LANG.absencetype }}:&nbsp;{{ absence }}</button>
   <button type="button" class="btn btn-info" tabindex="{{ nextTabindex() }}" data-bs-toggle="modal" data-bs-target="#modalSearchUser">{{ LANG.search }}:&nbsp;{{ search }}</button>
   <button type="submit" class="btn btn-success" tabindex="{{ nextTabindex() }}" name="btn_reset">{{ LANG.btn_reset }}</button>
+  {% set pdfSubtitle = LANG.region ~ ': ' ~ regionname|default('') ~ '   |   ' ~ LANG.group ~ ': ' ~ group ~ '   |   ' ~ LANG.absencetype ~ ': ' ~ absence ~ (search|length ? '   |   ' ~ LANG.search ~ ': ' ~ search : '') %}
+  <button type="button" id="btnPrintPdf" class="btn btn-outline-secondary" tabindex="{{ nextTabindex() }}" data-pdf-mode="months" data-pdf-subtitle="{{ pdfSubtitle }}" data-pdf-filename="teamcal-neo-calendar-{{ year }}{{ month }}.pdf" data-pdf-footer="{{ LANG.pdf_created }}" data-pdf-pagelabel="{{ LANG.pdf_page }}" data-pdf-creating="{{ LANG.pdf_creating }}" data-pdf-error="{{ LANG.pdf_error }}" data-pdf-libs="public/addons/html2canvas-pro/{{ constant('HTML2CANVAS_VER') }}/html2canvas-pro.min.js?v={{ constant('APP_VER') }},public/addons/jspdf/{{ constant('JSPDF_VER') }}/jspdf.umd.min.js?v={{ constant('APP_VER') }}">
+    <span class="bi bi-file-earmark-pdf"></span>&nbsp;{{ LANG.btn_print_pdf }}
+  </button>
   {% if isAllowed(CONF.controllers.calendaredit.permission) %}
     <a class="btn btn-secondary float-end" tabindex="{{ nextTabindex() }}" href="index.php?action={{ CONF.controllers.calendaredit.name }}&amp;month={{ year }}{{ month }}&amp;region={{ regionid }}&amp;user={{ userLoggedIn.username }}">{{ LANG.btn_cal_edit }}</a>
   {% endif %}

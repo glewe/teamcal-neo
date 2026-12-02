@@ -1,4 +1,4 @@
-# TeamCal Neo 5
+# TeamCal Neo 6.1.0
 
 [![PHP](https://img.shields.io/badge/Language-PHP-8892BF.svg)](https://www.php.net/)
 [![JS](https://img.shields.io/badge/Language-JavaScript-f1e05a.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
@@ -8,59 +8,81 @@
 [![Framework](https://img.shields.io/badge/Framework-Bootstrap-563d7c.svg)](https://getbootstrap.com/)
 [![Database](https://img.shields.io/badge/Database-MySQL-00758f.svg)](https://www.mysql.com/)
 
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=glewe_teamcal-neo&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=glewe_teamcal-neo)
-[![Dependency Status](https://img.shields.io/librariesio/github/glewe/teamcal-neo)](https://libraries.io/github/glewe/teamcal-neo)
-[![PHPStAn](https://img.shields.io/badge/phpstan-Level_6-029B02.svg)](https://phpstan.org/)
+[![PHPStAn](https://img.shields.io/badge/phpstan-Level_8-029B02.svg)](https://phpstan.org/)
 
-TeamCal Neo is a day-based online calendar that allows to easily manage your team's events and absences and displays them in an intuitive interface. You can manage absence types, holidays, regional calendars and much more.
+TeamCal Neo is a day-based online calendar that allows you to easily manage your team's events and absences and displays them in an intuitive interface. You can manage absence types, holidays, regional calendars and much more.
 
 ![TeamCal Neo](https://github.com/glewe/teamcal-neo/blob/master/doc/calendar.png)
 
-## New in Version 5
+## New in Version 6.1.0
 
-TeamCal Neo 5.0.0 is a new major release. The application has been completely refactored to make it faster and more secure, e.g.
+TeamCal Neo 6.1.0 is a performance and security release. It keeps the layout, options and data model of 6.0, with a few small additions, and loads large calendars many times faster. Upgrading from 6.0.x adds one database index and requires no other data changes.
 
-- the file and folder structure has been changed
-- the legacy language files are removed and have been replaced by the new language architecture (separate files for each controller)
-- the application follows strict PSR-4 autoloading
-- the application uses Twig for templating
-- the application uses Composer for dependency management
-- the application uses PHPStan for static analysis
-- the application uses PHPUnit for testing
-- the application uses phpDocumentor for documentation
+### Performance
+
+- Calendar views load their data with a small, fixed number of queries per page, independent of the number of users. With 200 users, the month view drops from 2.2 s to 0.13 s and the year view from 188 ms to 21 ms.
+- Statistics, absence summary and remainder use aggregate queries. The statistics trends view drops from 4.7 s to 0.13 s.
+- The log page loads events page by page from the server instead of rendering all events at once (50,000 events: 2.1 s to 0.06 s).
+- Configuration, permissions, users, groups, memberships and user options are cached per request. The license server answer is cached for 24 hours, so admin pages no longer wait for it.
+- A new covering index on `absence_days` speeds up the calendar, statistics and remainder queries.
+- Compiled templates are kept per version and build, so templates of an older version are never used after an upgrade. Static files are sent with cache headers, and the application CSS and JS links are versioned.
+
+### Security
+
+- Constant-time CSRF token checks on every form.
+- Hardened login cookie (locked accounts are rejected, the cookie is bound to the password, `SameSite`) and a new session ID at login.
+- `nosniff`, `Referrer-Policy` and `Content-Security-Policy` headers.
+- Password reset mails are limited to one per account every 5 minutes and are sent only for the matching e-mail address.
+- Scripts are never executed from the upload folder. User text is escaped in form fields and in the day notes of the calendar editor.
 
 ### Bugfixes
 
-- Fixed admin users not seeing all groups on Notification tab
+- Fix the user and event search of the log filter having no effect.
+- Fix "All (by group)" showing a flat list when the default group filter is "All".
+- Fix "Hide Managers in All-by-Group and Group Display" having no effect for a single group.
+- Fix HTTP 500 on the Attachments page when a file in the upload folder has no database record.
+- Fix missing styles on the error pages for a missing PHP extension or a missing installation.
+- Fix the log statistics loading Chart.js from a fixed version folder.
+- Fix the absence and presence statistics for a single group showing an empty bar.
+- Fix upgrade instructions deleting the upload folder with avatars and attachments.
 
-### Features
+### Other changes
 
-- Added new languages Spanish and French (via AI translators so forgive any mistakes)
-- Added new demo groups and users
-- Added three new statistics: Trends, Day of Week, Duration
-- Added Summernote WYSIWYG editor
+- Add a **Print PDF** button to the Year and Month calendar pages.
+- Use a light gray sidebar and navbar in the light theme.
+- Rename the sidebar menu with the calendar options from "Administration" to "Configuration".
+- Update Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Chart.js 4.6.2, Coloris 0.26.0, Font Awesome 7.3.1, jQuery 4.1.0 and all Composer packages.
+- Remove unused library files. The distribution shrinks from about 16,000 to about 3,000 files.
+- Use the new user manual URL <https://book.lewe.com/teamcalneo/>.
 
-### Improvements
+### Upgrading from 6.0.x
 
-- Updated sample database (split in core and demo data)
-- Updated Bootstrap Icons 1.11.3 to 1.13.1
-- Updated Datatables 2.2.0 to 2.3.6
-- Updated ChartJs 4.4.7 to 4.5.1
-- Updated jQuery 3.7.1 to 4.0.0
-- Updated jQuery UI 1.14.1 to 1.14.2
-- Replaced Securimage CAPTCHA with new internal CaptchaService (Math + Honeypot)
-- Set focus on search input in calendar user search dialog
-- Allow multiple absence types in absence monitoring
-- Implemented a much nicer email template for notifications
-- Added "default" to the user profile option "Menu Position" (global setting)
-- Tooltip Counter for absences in the calendar now shows (taken current month/taken current year)
+You can upgrade from any 6.0.x version. Back up your files and database, replace the files but keep `.env` and `public/upload`, delete `installation.php`, add the `idx_day_user_absence` index, and check the result. See the [Upgrade Information](doc/UPGRADEINFO.md) for the complete procedure. Older versions must first upgrade to 6.0.x.
 
-### Removals
+## Requirements
 
-- Removed obsolete Securimage module
-- Removed option to display viewport info in the footer
-- Removed Google+ and Skype fields from user profile (added Instagram, TikTok and Xing)
-- Removed the old demo groups and users
+- PHP 8.2 or newer
+- MariaDB 10.4 or newer, or MySQL 8.0 or newer
+- PHP extensions: `ctype`, `curl`, `json`, `mbstring`, `pdo`, `pdo_mysql`
+- A web server that runs PHP. Apache is recommended, with `AllowOverride All` (or at least `AuthConfig FileInfo Options`) so that the included `.htaccess` files take effect.
+
+The release contains all required PHP libraries in the `vendor` folder. No command line access and no Composer are needed.
+
+See the [Installation Guide](doc/INSTALL.md) for details.
+
+## Installation
+
+1. Create a new, empty database and a database user with full rights on it.
+2. Download the release and unzip all files into the installation directory. Make sure the `.htaccess` files are uploaded too.
+3. Make `cache`, `temp`, `temp/twig` and `public/upload` writable for PHP.
+4. Open the installation directory in your browser and follow the installation script. Choose **Basic data** for a productive installation or **Sample data** to try TeamCal Neo out.
+5. Delete `installation.php` from the installation directory.
+6. Log in as `admin` with the password `Qwer!1234` and change this password immediately.
+7. Open **Administration → System Settings** and adjust TeamCal Neo to your needs.
+
+Do not run the installation script on an existing installation. Use the [Upgrade Information](doc/UPGRADEINFO.md) instead.
+
+After the installation, open `https://your-domain.com/tcneo/.env` in your browser: you must get **403 Forbidden**, not the file content. nginx and other servers ignore `.htaccess` files; deny access to everything except `index.php` and `public/` in the server configuration instead.
 
 ## Resources
 
@@ -68,32 +90,22 @@ TeamCal Neo 5.0.0 is a new major release. The application has been completely re
 
 [TeamCal Neo Product Page](https://teamcalneo.lewe.com/)
 
-[TeamCal Neo User Manual](https://lewe.gitbook.io/teamcal-neo/)
+[TeamCal Neo User Manual](https://book.lewe.com/teamcalneo/)
 
 ## Support
 
-[Lewe Service Desk](https://georgelewe.atlassian.net/servicedesk/customer/portal/5) (e.g. License requests, support requests)
+[Lewe Service Desk](https://georgelewe.atlassian.net/servicedesk/customer/portal/5) (e.g. license requests, support requests)
 
-[GitHub Issues](https://github.com/glewe/teamcal-neo/issues) (e.g. Bug reports, feature and improvement requests)
+[GitHub Issues](https://github.com/glewe/teamcal-neo/issues) (e.g. bug reports, feature and improvement requests)
 
 ## Releases
 
 [TeamCal Neo Releases](https://github.com/glewe/teamcal-neo/releases)
 
-## Requirements
+## License
 
-- PHP 8.1 or later
-- MySQL or MariaDB
-- PHP extensions: `curl`, `pdo`, `pdo_mysql`, `mbstring`, `json`
+TeamCal Neo is released under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE) for details.
 
-See the [Installation Guide](https://github.com/glewe/teamcal-neo/blob/master/doc/INSTALL.md) for details.
-
-## Installation and Update Guide
-
-[TeamCal Neo Installation Guide](https://github.com/glewe/teamcal-neo/blob/master/doc/INSTALL.md)  
-
-[TeamCal Neo Update Guide](https://github.com/glewe/teamcal-neo/blob/master/doc/UPGRADEINFO.md)  
-  
 <br/>
 
 I hope you enjoy TeamCal Neo!  

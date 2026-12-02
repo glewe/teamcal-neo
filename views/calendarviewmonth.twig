@@ -15,6 +15,8 @@
   {% set mobilecols = { '240': 3 } %}
 {% endif %}
 
+{% set pdfTitle = month.isSplitMonth|default(false) ? (month.dateInfo.monthshort ~ '/' ~ month.nextMonthInfo.monthshort ~ ' ' ~ month.dateInfo.year) : (month.dateInfo.monthname ~ ' ' ~ month.dateInfo.year) %}
+<div class="cal-month-block" data-pdf-title="{{ pdfTitle }}">
 {% for key, cols in mobilecols %}
   {% set days = month.dateInfo.daysInMonth %}
   {# Special handling for Split Month view: old code said days=30 for split view #}
@@ -200,6 +202,7 @@
     </div>
   {% endfor %}
 {% endfor %}
+</div>
 
 {% if summaryAbsenceTextColor or summaryPresenceTextColor %}
   <script>

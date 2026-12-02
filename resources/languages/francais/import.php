@@ -14,10 +14,10 @@ if (!defined('VALID_ROOT')) {
  */
 $LANG['imp_title'] = 'Importation d\'utilisateurs CSV';
 $LANG['imp_file'] = 'Fichier CSV';
-$LANG['imp_alert_help'] = 'Retrouvez la documentation de l\'importation CSV <a href="https://lewe.gitbook.io/teamcal-neo/administration/users/user-import" target="_blank">ici</a>.';
+$LANG['imp_alert_help'] = 'Retrouvez la documentation de l\'importation CSV <a href="https://book.lewe.com/teamcalneo/administration/users/user-import" target="_blank">ici</a>.';
 $LANG['imp_alert_success'] = 'Importation CSV réussie';
 $LANG['imp_alert_success_text'] = '%s utilisateurs ont été importés avec succès.';
-$LANG['imp_file_comment'] = 'Téléchargez votre fichier CSV. Détails sur le format <a href="https://lewe.gitbook.io/teamcal-neo/administration/users/user-import" target="_blank">ici</a>. La taille est limitée à %d Ko et les formats autorisés sont "%s".';
+$LANG['imp_file_comment'] = 'Téléchargez votre fichier CSV. Détails sur le format <a href="https://book.lewe.com/teamcalneo/administration/users/user-import" target="_blank">ici</a>. La taille est limitée à %d Ko et les formats autorisés sont "%s".';
 $LANG['imp_group'] = 'Groupe';
 $LANG['imp_group_comment'] = 'Sélectionnez le groupe auquel les utilisateurs importés seront affectés.';
 $LANG['imp_role'] = 'Rôle';

@@ -36,6 +36,10 @@
           {% endif %}
           {% set tabindex = tabindex + 1 %}
           <button type="button" class="btn btn-success" tabindex="{{ tabindex }}" data-bs-toggle="modal" data-bs-target="#modalSelectUser">{{ LANG.user ~ ': ' ~ fullname }}</button>
+          {% set tabindex = tabindex + 1 %}
+          <button type="button" id="btnPrintPdf" class="btn btn-outline-secondary" tabindex="{{ tabindex }}" data-pdf-mode="year" data-pdf-title="{{ LANG.year_pdf_title|format(year) }}" data-pdf-subtitle="{{ LANG.user ~ ': ' ~ fullname ~ '   |   ' ~ LANG.region ~ ': ' ~ regionname }}" data-pdf-filename="teamcal-neo-year-{{ year }}-{{ username }}.pdf" data-pdf-footer="{{ LANG.pdf_created }}" data-pdf-pagelabel="{{ LANG.pdf_page }}" data-pdf-creating="{{ LANG.pdf_creating }}" data-pdf-error="{{ LANG.pdf_error }}" data-pdf-libs="public/addons/html2canvas-pro/{{ constant('HTML2CANVAS_VER') }}/html2canvas-pro.min.js?v={{ constant('APP_VER') }},public/addons/jspdf/{{ constant('JSPDF_VER') }}/jspdf.umd.min.js?v={{ constant('APP_VER') }}">
+            <span class="bi bi-file-earmark-pdf"></span>&nbsp;{{ LANG.btn_print_pdf }}
+          </button>
         </div>
 
         <div class="card">
@@ -176,4 +180,8 @@
       </form>
     </div>
   </div>
+{% endblock %}
+
+{% block javascripts %}
+  <script src="public/js/calendar-pdf.js?v={{ constant('APP_VER') }}&r=2"></script>
 {% endblock %}

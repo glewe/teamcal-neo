@@ -169,7 +169,7 @@
     {% block stylesheets %}{% endblock %}
 
   </head>
-  <body>
+  <body class="tcn-body">
 
     <!-- Calendar loading overlay (shown on calendarview navigation) -->
     <div id="tcn-loading-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; flex-direction:column;">
@@ -188,7 +188,7 @@
     {% include 'menu.twig' ignore missing %}
     {# Note: navbar.twig currently acts as menu.php #}
 
-    {% block content %}{% endblock %}
+    <div class="tcn-content">{% block content %}{% endblock %}</div>
 
     {# Footer #}
     <footer class="footer fs-small">

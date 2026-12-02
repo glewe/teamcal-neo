@@ -10,6 +10,9 @@ Performance and security release. Same look and features as 6.0, much faster on 
 - Fix the absence and presence statistics for a single group showing an empty bar
 - Fix upgrade instructions deleting the upload folder with avatars and attachments
 
+**Features**
+- Add a "Print PDF" button to the Year and Month calendar pages
+
 **Improvements**
 - Load calendar data with a small, fixed number of queries per page, independent of the number of users (month view with 200 users: 2.2 s -> 0.13 s, year view: 188 ms -> 21 ms)
 - Cache configuration, permissions, users, groups, memberships and options per request instead of querying them for every check
@@ -26,6 +29,9 @@ Performance and security release. Same look and features as 6.0, much faster on 
 - Limit password reset mails to one per account every 5 minutes, and only for the matching e-mail address
 - Never execute scripts in the upload folder
 - Update Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Chart.js 4.6.2, Coloris 0.26.0, Font Awesome 7.3.1, jQuery 4.1.0 and all Composer packages
+- Use a light gray sidebar and navbar in the light theme instead of dark
+- Rename the sidebar menu with the calendar options from "Administration" to "Configuration"
+- Change the user manual link to the new base URL https://book.lewe.com/teamcalneo/
 
 **Removals**
-- Remove unused library files (single icon SVGs, sources, source maps, demo files, html5shiv, respond.js, Popper); the installation shrinks from about 16,000 to about 3,000 files
+- Remove unused library files (single icon SVGs, sources, source maps, demo files, html5shiv, respond.js, Popper)
