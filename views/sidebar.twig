@@ -44,15 +44,6 @@ view.sidebar
       </a>
       <ul id="home" class="sidebar-dropdown list-unstyled collapse" data-bs-parent="#sidebar">
         {{ _self.sidebarItem('index.php?action=' ~ CONF.controllers.home.name, CONF.controllers.home.faIcon, LANG.mnu_app_homepage) }}
-        {% if userData.isLoggedIn %}
-          {% for appLang in appLanguages %}
-            {% set suffix = '' %}
-            {% if appLang == language %}
-              {% set suffix = '<i class="bi-check-lg ms-2 text-success"></i>' %}
-            {% endif %}
-            {{ _self.sidebarItem('index.php?' ~ session.query_string|default('') ~ '&applang=' ~ appLang, 'bi-translate', appLang|capitalize, suffix) }}
-          {% endfor %}
-        {% endif %}
       </ul>
     </li>
 
@@ -302,11 +293,26 @@ view.sidebar
       </ul>
     </li>
 
-  </ul>
+    {% if userData.isLoggedIn %}
+      <!--Language-->
+      <li class="sidebar-item">
+        <a href="#" class="sidebar-link collapsed has-dropdown" data-bs-toggle="collapse" data-bs-target="#language" aria-expanded="false" aria-controls="language">
+          <i class="bi-translate"></i>
+          <span>{{ LANG.mnu_app_language }}</span>
+        </a>
+        <ul id="language" class="sidebar-dropdown list-unstyled collapse" data-bs-parent="#sidebar">
+          {% for appLang in appLanguages %}
+            {% set suffix = '' %}
+            {% if appLang == language %}
+              {% set suffix = '<i class="bi-check-lg ms-2 text-success"></i>' %}
+            {% endif %}
+            {{ _self.sidebarItem('index.php?' ~ session.query_string|default('') ~ '&applang=' ~ appLang, 'bi-translate', appLang|capitalize, suffix) }}
+          {% endfor %}
+        </ul>
+      </li>
+    {% endif %}
 
-  <div class="sidebar-footer">
-    <ul class="sidebar-nav pb-0"></ul>
-  </div>
+  </ul>
 
 </aside>
 <script>

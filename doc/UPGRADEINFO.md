@@ -408,6 +408,13 @@ remove them.
 
 ## [4.3.x] -> [5.1.x]
 
+> **Upgrading directly to 5.3.7 or later?** Continue through the 5.1.x -> 5.2.x,
+> 5.2.x -> 5.3.0 and 5.3.6 -> 5.3.7 sections after this one. In particular, run
+> `sql/update_5.2.0_to_5.3.0.sql` (adds `oidc_sub`) and
+> `sql/update_5.3.6_to_5.3.7.sql` (adds `bad_logins_start`) before you log in.
+> Otherwise the login fails with `Unknown column 'oidc_sub'` or
+> `Unknown column 'bad_logins_start'`.
+
 1. Backup your current files and database!
 2. Delete all files and folders from your current TeamCal Neo 4 installation directory
 3. Download the new release and unzip all files into the same directory
@@ -415,9 +422,14 @@ remove them.
 5. **Configuration:**
    - **Option A (Recommended):** Rename `.env.example` in the root directory to `.env` and enter your database credentials there.
    - **Option B (Legacy):** Edit `config/config.db.php` and enter your database credentials directly.
-6. Delete file installation.php in the root directory.
-7. Login as admin and open the Database Management page
-8. Check the 'Database Structure' box and click 'Repair'. Confirm the dialog with the findings.
+6. Run the database upgrade script using phpMyAdmin or any other database management tool:
+   ```
+   sql/update_4_to_5.0.0.sql
+   ```
+   This adds `productionMode` and the statistics color defaults, the `tcneo_groups.avatar` and `tcneo_log.ip` columns, and removes obsolete config keys. If a statement reports that a column already exists, skip that statement.
+7. Delete file installation.php in the root directory.
+8. Login as admin and open the Database Management page
+9. Check the 'Database Structure' box and click 'Repair'. Confirm the dialog with the findings.
 
 ## [4.3.x] -> [5.0.x]
 

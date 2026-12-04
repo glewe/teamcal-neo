@@ -2,6 +2,23 @@
 $releases = [
   //---------------------------------------------------------------------------
   [
+    'version' => '6.1.1',
+    'date' => '2026-12-03',
+    'info' => 'Bugfix release. Upgrading from 6.1.0 requires no database changes.',
+    'bugfixes' => [
+      [ 'summary' => 'Fix `Undefined array key "absum_unlimited"` warnings on the Year and Month calendar pages by loading the absence language file for the calendar views', 'issue' => '' ],
+    ],
+    'features' => [
+      [ 'summary' => 'Move the language selection from the Home menu to its own sidebar menu item below the theme selector', 'issue' => '' ],
+    ],
+    'improvements' => [
+      [ 'summary' => 'Center the login, two-factor and password reset dialogs vertically', 'issue' => '' ],
+    ],
+    'removals' => [
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
     'version' => '6.1.0',
     'date' => '2026-12-02',
     'info' => 'Performance and security release. Same look and features as 6.0, much faster on large calendars. One new database index (see doc/UPGRADEINFO.md). Requires 6.0.x, PHP 8.2+ and MariaDB 10.4+ / MySQL 8.0+',

@@ -1,7 +1,7 @@
 {
   "name": "glewe/teamcal-neo",
-  "version": "6.1.0",
-  "build": "136",
+  "version": "6.1.1",
+  "build": "137",
   "description": "A web application of a day-based calendar and scheduling tool.",
   "type": "project",
   "license": "GPL-3.0-or-later",
