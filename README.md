@@ -1,4 +1,4 @@
-# TeamCal Neo 6.1.0
+# TeamCal Neo 6.2.0
 
 [![PHP](https://img.shields.io/badge/Language-PHP-8892BF.svg)](https://www.php.net/)
 [![JS](https://img.shields.io/badge/Language-JavaScript-f1e05a.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
@@ -14,50 +14,62 @@ TeamCal Neo is a day-based online calendar that allows you to easily manage your
 
 ![TeamCal Neo](https://github.com/glewe/teamcal-neo/blob/master/doc/calendar.png)
 
-## New in Version 6.1.0
+## New in Version 6.2.0
 
-TeamCal Neo 6.1.0 is a performance and security release. It keeps the layout, options and data model of 6.0, with a few small additions, and loads large calendars many times faster. Upgrading from 6.0.x adds one database index and requires no other data changes.
+TeamCal Neo 6.2.0 is a feature release with a new page layout and a new email design. Your data stays as it is. Upgrading from 6.1.x adds the new color-scheme setting and removes the menu-position setting with a small database update.
 
-### Performance
+### New page layout
 
-- Calendar views load their data with a small, fixed number of queries per page, independent of the number of users. With 200 users, the month view drops from 2.2 s to 0.13 s and the year view from 188 ms to 21 ms.
-- Statistics, absence summary and remainder use aggregate queries. The statistics trends view drops from 4.7 s to 0.13 s.
-- The log page loads events page by page from the server instead of rendering all events at once (50,000 events: 2.1 s to 0.06 s).
-- Configuration, permissions, users, groups, memberships and user options are cached per request. The license server answer is cached for 24 hours, so admin pages no longer wait for it.
-- A new covering index on `absence_days` speeds up the calendar, statistics and remainder queries.
-- Compiled templates are kept per version and build, so templates of an older version are never used after an upgrade. Static files are sent with cache headers, and the application CSS and JS links are versioned.
+- One sidebar and one navbar for all users, replacing the separate top-menu and sidebar layouts.
+- Hide the sidebar completely or shrink it to icons; the browser remembers the choice. On phones the sidebar opens as an overlay.
+- Notifications bell in the navbar with the number of messages.
+- Language menu with flags in the navbar.
+- New **Classic** and **Subtle** color schemes with a live preview, a per-user override in the profile and a selector in the navbar.
+- Three-column footer with copyright, page links and version.
+- Wide screen mode widens the page content only.
+- The sidebar and navbar are not printed.
 
-### Security
+### New email design
 
-- Constant-time CSRF token checks on every form.
-- Hardened login cookie (locked accounts are rejected, the cookie is bound to the password, `SameSite`) and a new session ID at login.
-- `nosniff`, `Referrer-Policy` and `Content-Security-Policy` headers.
-- Password reset mails are limited to one per account every 5 minutes and are sent only for the matching e-mail address.
-- Scripts are never executed from the upload folder. User text is escaped in form fields and in the day notes of the calendar editor.
+- New email layout with a button for the main action, an embedded icon and a plain text version.
+- Emails greet recipients by name and in their own language.
+- New accounts get a link to set their password, valid for 7 days, instead of the password in the email. Changing the password cancels an unused link.
+- Emails from the Message Editor are sent in the email layout with the name of the sender.
+- The mail settings are now called **Mail Sender Name** and **Mail Sender Address**.
 
 ### Bugfixes
 
-- Fix the user and event search of the log filter having no effect.
-- Fix "All (by group)" showing a flat list when the default group filter is "All".
-- Fix "Hide Managers in All-by-Group and Group Display" having no effect for a single group.
-- Fix HTTP 500 on the Attachments page when a file in the upload folder has no database record.
-- Fix missing styles on the error pages for a missing PHP extension or a missing installation.
-- Fix the log statistics loading Chart.js from a fixed version folder.
-- Fix the absence and presence statistics for a single group showing an empty bar.
-- Fix upgrade instructions deleting the upload folder with avatars and attachments.
+- Fix the calendar view keeping the last stored calendar width in wide mode.
+- Fix the hint of the Year calendar on phones showing HTML tags.
+- Fix the Message Editor menu entry showing in the sidebar while messages are deactivated.
+- Fix the sidebar View menu being missing for users who may only see the statistics.
+- Fix wide lists (users, groups, roles, log, absences, holidays, regions, patterns, absence summary) running over their space or being cut off in print.
+- Fix the absence approval email showing unfilled placeholders and no icon, and ignoring the language of the manager.
+- Fix names and descriptions being inserted into emails without escaping.
+- Fix emails in a second language getting the subject of another language.
+- Fix links in emails containing a double slash.
+- Fix emails from the Message Editor losing their line breaks.
+- Fix errors in the English and German email texts.
+- Fix emails from the Message Editor being rejected by mail servers because they used the address of the author as sender.
 
-### Other changes
+### Improvements
 
-- Add a **Print PDF** button to the Year and Month calendar pages.
-- Use a light gray sidebar and navbar in the light theme.
-- Rename the sidebar menu with the calendar options from "Administration" to "Configuration".
-- Update Bootstrap 5.3.9, Bootstrap Icons 1.13.2, Chart.js 4.6.2, Coloris 0.26.0, Font Awesome 7.3.1, jQuery 4.1.0 and all Composer packages.
-- Remove unused library files. The distribution shrinks from about 16,000 to about 3,000 files.
-- Use the new user manual URL <https://book.lewe.com/teamcalneo/>.
+- Show the Privacy Policy footer link only if the data privacy page is enabled.
+- Reload the calendar for a new width without adding a browser history entry.
+- Update PHPMailer to 7.4.1, which fixes several security advisories.
+- List only the days with an absence in the email about a changed user calendar.
+- Show the footer copyright name and URL of the System Settings in emails.
+- Send no notification to subscribers without an email address.
+- Use the formal "Sie" in the German emails.
 
-### Upgrading from 6.0.x
+### Removals
 
-You can upgrade from any 6.0.x version. Back up your files and database, replace the files but keep `.env` and `public/upload`, delete `installation.php`, add the `idx_day_user_absence` index, and check the result. See the [Upgrade Information](doc/UPGRADEINFO.md) for the complete procedure. Older versions must first upgrade to 6.0.x.
+- Remove the menu position setting from the configuration and the user profile.
+- Remove the social media icons from the footer and their field from the System Settings (the stored value is kept).
+
+### Upgrading from 6.1.x
+
+You can upgrade from any 6.1.x version. Back up your files and database, replace the files but keep `.env` and `public/upload`, delete `installation.php`, and update the database so the menu-position setting is removed and the color-scheme setting is added. Then check that the footer shows 6.2.0. TeamCal Neo 6.2.0 also runs without the database step (it ignores rows that are left behind and uses the Classic color scheme), but the database structure check reports the missing setting until it is applied. The upgrade script expects the index added in 6.1.0; if it is missing, add it first. Older versions must first upgrade to 6.1.x. See the [Upgrade Information](doc/UPGRADEINFO.md) for the complete procedure.
 
 ## Requirements
 
