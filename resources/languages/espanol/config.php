@@ -23,6 +23,10 @@ $LANG['config_tab_login'] = 'Inicio de sesión';
 $LANG['config_tab_registration'] = 'Registro';
 $LANG['config_tab_system'] = 'Sistema';
 $LANG['config_tab_theme'] = 'Tema';
+$LANG['config_tab_appearance'] = 'Apariencia';
+
+$LANG['config_colorScheme'] = 'Esquema de colores';
+$LANG['config_colorScheme_comment'] = 'Seleccione el esquema de colores de la interfaz. Los usuarios pueden cambiarlo en su perfil.';
 $LANG['config_tab_user'] = 'Usuario';
 $LANG['config_tab_gdpr'] = 'RGPD';
 
@@ -63,10 +67,6 @@ $LANG['config_defaultHomepage_home'] = 'Página de Bienvenida';
 $LANG['config_defaultHomepage_calendarview'] = 'Calendario';
 $LANG['config_defaultLanguage'] = 'Idioma predeterminado';
 $LANG['config_defaultLanguage_comment'] = 'Elija el idioma predeterminado de su instalación aquí.';
-$LANG['config_defaultMenu'] = 'Posición del menú';
-$LANG['config_defaultMenu_comment'] = 'El menú de TeamCal Neo puede mostrarse horizontalmente en la parte superior o verticalmente a la izquierda.';
-$LANG['config_defaultMenu_navbar'] = 'Horizontal superior';
-$LANG['config_defaultMenu_sidebar'] = 'Vertical izquierda';
 $LANG['config_disableTfa'] = 'Desactivar autenticación de dos factores';
 $LANG['config_disableTfa_comment'] = 'Desactiva la función de autenticación de dos factores para todos los usuarios.';
 $LANG['config_emailConfirmation'] = 'Requerir confirmación por correo';
@@ -80,8 +80,6 @@ $LANG['config_footerCopyright'] = 'Nombre de derechos de autor del pie de págin
 $LANG['config_footerCopyright_comment'] = 'Se mostrará en la sección superior izquierda del pie de página.';
 $LANG['config_footerCopyrightUrl'] = 'URL de derechos de autor del pie de página';
 $LANG['config_footerCopyrightUrl_comment'] = 'Ingrese la URL a la que enlazará el nombre de derechos de autor.';
-$LANG['config_footerSocialLinks'] = 'Enlaces sociales';
-$LANG['config_footerSocialLinks_comment'] = 'Ingrese las URLs de redes sociales separadas por punto y coma.';
 $LANG['config_forceTfa'] = 'Forzar autenticación de dos factores';
 $LANG['config_forceTfa_comment'] = 'Obliga a los usuarios a configurar una autenticación de dos factores.';
 
@@ -127,10 +125,10 @@ $LANG['config_licDeregister_comment'] = 'Puede eliminar el registro de este domi
 
 $LANG['config_logLanguage'] = 'Idioma del log';
 $LANG['config_logLanguage_comment'] = 'Idioma para las entradas del log del sistema.';
-$LANG['config_mailFrom'] = 'Remitente del correo';
+$LANG['config_mailFrom'] = 'Nombre del remitente';
 $LANG['config_mailFrom_comment'] = 'Nombre que se mostrará como remitente de los correos.';
-$LANG['config_mailReply'] = 'Correo para respuestas';
-$LANG['config_mailReply_comment'] = 'Dirección de correo electrónico para las respuestas.';
+$LANG['config_mailReply'] = 'Dirección del remitente';
+$LANG['config_mailReply_comment'] = 'Dirección desde la que se envían todos los correos de la aplicación. Las respuestas llegan a esta dirección, salvo las respuestas a los correos del Editor de Mensajes, que llegan a su autor. La mayoría de los proveedores de correo solo aceptan la dirección de la cuenta SMTP o uno de sus alias. Este campo debe contener una dirección válida; de lo contrario, se guardará una dirección ficticia.';
 $LANG['config_mailSMTP'] = 'Soporte servidor SMTP externo';
 $LANG['config_mailSMTP_comment'] = 'Usar un servidor SMTP externo en lugar de la función mail() de PHP.';
 

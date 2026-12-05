@@ -1,4 +1,5 @@
 {% extends "layout.twig" %}
+{% import "macros/color_scheme_preview.twig" as colorPreview %}
 
 {% block content %}
 	<!-- ====================================================================
@@ -43,7 +44,7 @@
               { 'id': 'tab-login', 'href': '#panel-login', 'label': LANG.config_tab_login, 'active': false },
               { 'id': 'tab-registration', 'href': '#panel-registration', 'label': LANG.config_tab_registration, 'active': false },
               { 'id': 'tab-system', 'href': '#panel-system', 'label': LANG.config_tab_system, 'active': false },
-              { 'id': 'tab-theme', 'href': '#panel-theme', 'label': LANG.config_tab_theme, 'active': false },
+              { 'id': 'tab-theme', 'href': '#panel-theme', 'label': LANG.config_tab_appearance, 'active': false },
               { 'id': 'tab-usercustom', 'href': '#panel-usercustom', 'label': LANG.config_tab_user, 'active': false },
               { 'id': 'tab-gdpr', 'href': '#panel-gdpr', 'label': LANG.config_tab_gdpr, 'active': false },
               ] %}
@@ -162,11 +163,12 @@
 										</div>
 									</div>
 
-									<!-- Theme tab -->
+									<!-- Appearance tab -->
 									<div class="tab-pane fade" id="panel-theme" role="tabpanel" aria-labelledby="tab-theme">
 										{% for formObject in theme %}
 											{{ createFormGroup(formObject, colsleft, colsright, nextTabindex()) }}
 										{% endfor %}
+										{{ colorPreview.preview(LANG, LANG.config_colorScheme) }}
 									</div>
 
 									<!-- Usericons tab -->

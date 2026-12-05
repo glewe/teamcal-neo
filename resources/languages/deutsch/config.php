@@ -59,12 +59,6 @@ $LANG['config_defaultHomepage_home'] = 'Willkommen Seite';
 $LANG['config_defaultLanguage'] = 'Standard Sprache';
 $LANG['config_defaultLanguage_comment'] = 'TeamCal Neo enthält die Sprachen Englisch, Deutsch, Spanisch und Französisch. Der Administrator hat eventuell weitere Sprachen installiert.
  Hier kann die Standard Sprache eingestellt werden.';
-$LANG['config_defaultMenu'] = 'Menü Position';
-$LANG['config_defaultMenu_comment'] = 'Das TeamCal Neo Menü kann entweder als horizontales Menü oben oder als vertikales Menü links angezeigt werden.
- Das vertikale Menü links eignet sich nur für breite Bildschirme, das horizontale Menü passt sich auch an schmale Bildschirme an (responsive). Nutzer können
- diese Einstellung in ihrem Profile auch individuell einstellen.';
-$LANG['config_defaultMenu_navbar'] = 'Horizontal Oben';
-$LANG['config_defaultMenu_sidebar'] = 'Vertikal Links';
 $LANG['config_disableTfa'] = 'Zwei Faktor Authentifizierung Deaktivieren';
 $LANG['config_disableTfa_comment'] = 'Deaktiviert die Zwei Faktor Authentifizierung und dessen Einrichtung durch Benutzer. Es werden alle bereits eingerichteten Benutzer 2FA Secrets gelöscht.';
 $LANG['config_emailConfirmation'] = 'E-Mail Bestätigung erforderlich';
@@ -83,9 +77,6 @@ $LANG['config_footerCopyright'] = 'Fußzeilen Copyright Name';
 $LANG['config_footerCopyrightUrl'] = 'Fußzeilen Copyright URL';
 $LANG['config_footerCopyrightUrl_comment'] = 'Gib die URL ein, zu der der Copyright Name verlinken soll. Wenn keine URL angegeben wird, wird nur der Name angezeigt.';
 $LANG['config_footerCopyright_comment'] = 'Wird in der Fußzeile oben links angezeigt. Gib nur den Namen ein, das (aktuelle) Jahr wird automatisch angezeigt.';
-$LANG['config_footerSocialLinks'] = 'Links zu Sozialen Netzwerken';
-$LANG['config_footerSocialLinks_comment'] = 'Gib alle URLs zu sozialen Netzwerken ein, zu denen du von TeamCal Neo\'s Fußzeile verlinken möchtest. Die URLs müssen durch ein Semikolon getrennt sein.
- TeamCal Neo wird die Netzwerke identifizieren und die entsprechende Icons in der Fußzeile anzeigen.';
 $LANG['config_forceTfa'] = 'Zwei Faktor Authentifizierung Pflicht';
 $LANG['config_forceTfa_comment'] = 'Verlangt, dass alle Nutzer eine Zwei Faktor Authentifizierung einrichten, z.B. mit Google oder Microsoft Authenticator. Wenn ein Nutzer noch keine 2FA eingerichtet hat,
  wird er nach dem regulären Login auf die entsprechende Seite umgeleitet.';
@@ -133,10 +124,10 @@ $LANG['config_licRegister'] = 'Domain Registrieren';
 $LANG['config_licRegister_comment'] = 'Diese TeamCal Neo Domain ist nicht für den angegebenen Lizenzschlüssel registriert.<br>Wenn der Lizenzschlüssel gültig ist und mehr als eine Domain erlaubt, klicke "Registrieren", um diese Domain hinzuzufügen. Andernfalls gib bitte einen neuen gültigen Lizenzschlüssel ein und klicke "Anwenden".';
 $LANG['config_logLanguage'] = 'Logbuchsprache';
 $LANG['config_logLanguage_comment'] = 'Diese Einstellung bestimmt die Sprache der Logbucheinträge.';
-$LANG['config_mailFrom'] = 'Mail Von';
-$LANG['config_mailFrom_comment'] = 'Gibt den Absender Namen von Benachrichtigungs E-Mails an.';
-$LANG['config_mailReply'] = 'Mail Antwort';
-$LANG['config_mailReply_comment'] = 'Gibt die Rückantwort Adresse von Benachrichtigungs E-Mails an. Dieses Feld muss eine gültige E-Mail Adresse enthalten. Wenn das nicht der Fall ist, wird eine Dummy Adresse gespeichert.';
+$LANG['config_mailFrom'] = 'Mail Absendername';
+$LANG['config_mailFrom_comment'] = 'Gibt den Namen an, der als Absender von E-Mails angezeigt wird.';
+$LANG['config_mailReply'] = 'Mail Absenderadresse';
+$LANG['config_mailReply_comment'] = 'Die Adresse, von der alle E-Mails der Anwendung gesendet werden. Antworten gehen an diese Adresse, außer Antworten auf E-Mails, die über die Seite "Benachrichtigung" verschickt werden; diese gehen an deren Verfasser. Die meisten Mailanbieter akzeptieren nur die Adresse des SMTP-Kontos oder einen seiner Aliase. Dieses Feld muss eine gültige E-Mail Adresse enthalten. Wenn das nicht der Fall ist, wird eine Dummy Adresse gespeichert.';
 $LANG['config_mailSMTP'] = 'Externen SMTP Server benutzen';
 $LANG['config_mailSMTPAnonymous'] = 'Anonyme SMTP Anmeldung';
 $LANG['config_mailSMTPAnonymous_comment'] = 'Verwendung der SMTP Verbindung ohne Authentifizierung.';
@@ -194,6 +185,10 @@ $LANG['config_tab_login'] = 'Login';
 $LANG['config_tab_registration'] = 'Registrierung';
 $LANG['config_tab_system'] = 'System';
 $LANG['config_tab_theme'] = 'Theme';
+$LANG['config_tab_appearance'] = 'Darstellung';
+
+$LANG['config_colorScheme'] = 'Farbschema';
+$LANG['config_colorScheme_comment'] = 'Wählen Sie das Farbschema für die Benutzeroberfläche. Benutzer können es in ihrem Profil überschreiben.';
 $LANG['config_tab_user'] = 'Nutzer';
 $LANG['config_timeZone'] = 'Zeitzone';
 $LANG['config_timeZone_comment'] = 'Wenn der Webserver in einer anderen Zeitzone steht als die Nutzer, kann hier die Zeitzone angepasst werden.';

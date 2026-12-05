@@ -49,7 +49,7 @@
     }
     if (newWidth === 'wide') {
       // Select all div elements with the class "container"
-      const containers = document.querySelectorAll('div.container');
+      const containers = document.querySelectorAll('.tcn-content div.container');
       // Loop through each element and replace the class
       containers.forEach(container => {
         container.classList.remove('container');
@@ -57,7 +57,7 @@
       });
     } else {
       // Select all div elements with the class "container"
-      const containers = document.querySelectorAll('div.container-fluid');
+      const containers = document.querySelectorAll('.tcn-content div.container-fluid');
       // Loop through each element and replace the class
       containers.forEach(container => {
         container.classList.remove('container-fluid');
@@ -82,17 +82,8 @@
     // Custom code to change the width icon in TeamCal Neo
     //
     const myActiveWidthIcon = document.querySelector('.width-icon-active');
-    myActiveWidthIcon.className = '';
-    switch (width) {
-      case 'wide':
-        myActiveWidthIcon.classList.add('width-icon-active', 'bi-fullscreen');
-        break;
-      case 'narrow':
-        myActiveWidthIcon.classList.add('width-icon-active', 'bi-fullscreen-exit');
-        break;
-      default:
-        myActiveWidthIcon.classList.add('width-icon-active', 'bi-fullscreen-exit');
-        break;
+    if (myActiveWidthIcon) {
+      myActiveWidthIcon.className = 'width-icon-active ' + (width === 'wide' ? 'bi-fullscreen' : 'bi-fullscreen-exit');
     }
     // End custom code
     //-------------------------------------------------------------------------
@@ -121,14 +112,6 @@
       widthSwitcher.focus();
     }
   };
-
-  // Listen for changes in the system's width scheme preference
-  window.matchMedia('(prefers-width-scheme: narrow)').addEventListener('change', () => {
-    const storedWidth = getStoredWidth();
-    if (storedWidth !== 'wide' && storedTheme !== 'narrow') {
-      setWidth(getPreferredWidth());
-    }
-  });
 
   // Initialize width switcher on DOMContentLoaded
   window.addEventListener('DOMContentLoaded', () => {

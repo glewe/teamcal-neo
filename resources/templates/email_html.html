@@ -1,108 +1,69 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="%lang%">
 
 <head>
-  <title>TeamCal Neo Notification</title>
-  <meta content="text/html; charset=utf-8" http-equiv="Content-Type" />
-  <meta name="color-scheme" content="light">
-  <meta name="supported-color-schemes" content="light">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>%subject%</title>
+  <!-- Link colors, also of visited links. Keep the rules inside @media: the dark mode of
+       Thunderbird removes darker colors from inline styles and from plain style rules -->
   <style>
-    :root {
-      color-scheme: light;
-      supported-color-schemes: light;
+    @media screen {
+      a:link, a:visited, a:link span, a:visited span { color: #0f90fb !important; }
+      a.tcn-button:link, a.tcn-button:visited, a.tcn-button:link span, a.tcn-button:visited span { color: #ffffff !important; }
     }
   </style>
 </head>
 
-<body style="margin: 0; padding: 0; min-width: 100%; background-color: #fafafa;">
-  <div class="container" style="width: 100%; table-layout: fixed; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; background-color: #fafafa;">
-    <table border="0" width="100%" cellspacing="0" cellpadding="0" bgcolor="#fafafa" style="background-color: #fafafa;">
-      <tbody>
-        <tr>
-          <td>
-            <table border="0" width="700" cellspacing="0" cellpadding="0" align="center">
-              <tbody>
+<body style="margin:0;padding:0;background-color:#121212;font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;color:#dee2e6;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#121212" style="background-color:#121212;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <!-- Card -->
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#1e1e1e" style="width:100%;max-width:600px;background-color:#1e1e1e;border:1px solid #333333;border-radius:8px;">
+          <!-- Header -->
+          <tr>
+            <td align="left" bgcolor="#212631" style="background-color:#212631;border-bottom:1px solid #323a49;border-radius:8px 8px 0 0;padding:20px 32px;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td>
-                    <table class="content" style="max-width: 700px; width: 100%; background-color: #ffffff;" border="0" cellspacing="0" cellpadding="0" align="center" bgcolor="#ffffff">
-                      <tbody>
-                        <tr>
-                          <td class="header" style="padding: 40px 30px 20px 30px; background-color: #0060b0;" bgcolor="#0060b0">
-                            <table style="width: 70px !important;" border="0" width="70" cellspacing="0" cellpadding="0" align="left">
-                              <tbody>
-                                <tr>
-                                  <td style="padding: 0 20px 20px 0;" height="72"><img class="fix" style="height: auto;" src="%site_url%public/images/icons/tcn-icon-72.png" alt="" width="72" height="72" border="0" /></td>
-                                </tr>
-                              </tbody>
-                            </table>
-                            <table style="width: 425px !important;" border="0" width="425" cellspacing="0" cellpadding="0" align="left">
-                              <tbody>
-                                <tr>
-                                  <td>
-                                    <table class="col425" style="max-width: 525px; width: 100%;" border="0" cellspacing="0" cellpadding="0" align="left">
-                                      <tbody>
-                                        <tr>
-                                          <td height="70">
-                                            <table border="0" width="100%" cellspacing="0" cellpadding="0">
-                                              <tbody>
-                                                <tr>
-                                                  <td class="subhead" style="color: #ffffff; font-family: sans-serif; font-size: 15px; letter-spacing: 5px; padding: 0 0 0 3px;">%app_name%</td>
-                                                </tr>
-                                                <tr>
-                                                  <td class="h1" style="color: #ffffff; font-family: sans-serif; font-size: 28px; font-weight: bold; line-height: 38px; padding: 5px 0 0 0;">%subject%</td>
-                                                </tr>
-                                              </tbody>
-                                            </table>
-                                          </td>
-                                        </tr>
-                                      </tbody>
-                                    </table>
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td class="innerpadding borderbottom" style="border-bottom: 1px solid #f2eeed; padding: 30px 30px 30px 30px; background-color: #ffffff;" bgcolor="#ffffff">
-                            <table border="0" width="100%" cellspacing="0" cellpadding="0" style="background-color: #ffffff;" bgcolor="#ffffff">
-                              <tbody>
-                                <tr>
-                                  <td class="h2" style="color: #153643; font-family: sans-serif; font-size: 20px; font-weight: bold; line-height: 28px; padding: 0 0 15px 0; background-color: #ffffff;" bgcolor="#ffffff">%intro%</td>
-                                </tr>
-                                <tr>
-                                  <td class="bodycopy" style="color: #153643; font-family: sans-serif; font-size: 16px; line-height: 22px; background-color: #ffffff;" bgcolor="#ffffff">
-                                    %body%
-                                    <p style="text-align: center;">___</p>
-                                    %outro%
-                                  </td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </td>
+                  <td style="padding-right:14px;"><img src="cid:%icon_cid%" width="40" height="40" alt="" style="display:block;border:0;"></td>
+                  <td style="font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;color:#ffffff;">%app_name%</td>
                 </tr>
-                <tr>
-                  <td class="footer" style="padding: 20px 30px 15px 30px; background-color: #44525f;" bgcolor="#44525f">
-                    <table border="0" width="100%" cellspacing="0" cellpadding="0">
-                      <tbody>
-                        <tr>
-                          <td class="footercopy" style="color: #ffffff; font-family: sans-serif; font-size: 12px;" align="center">%footer%</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+              </table>
+            </td>
+          </tr>
+          <!-- Body -->
+          <tr>
+            <td align="left" style="padding:36px 32px 12px;word-break:break-word;overflow-wrap:anywhere;font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#dee2e6;">
+              <h1 style="margin:0 0 20px;font-size:22px;font-weight:600;color:#ffffff;">%heading%</h1>
+              <p style="margin:0 0 16px;">%intro%</p>
+              %body%
+              %outro%
+            </td>
+          </tr>
+          <!-- Notice -->
+          <tr>
+            <td align="left" style="padding:12px 32px 32px;font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#aaaaaa;">
+              <div style="border-top:1px solid #333333;padding-top:20px;">
+                %fallback%
+                <p style="margin:0;">%footer%</p>
+              </div>
+            </td>
+          </tr>
+          <!-- Footer -->
+          %copyright_start%
+          <tr>
+            <td align="center" bgcolor="#1a1a1a" style="background-color:#1a1a1a;border-top:1px solid #333333;border-radius:0 0 8px 8px;padding:18px 32px;font-family:'Poppins','Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;color:#999999;">
+              &copy; %copyright_year% by %copyright%
+            </td>
+          </tr>
+          %copyright_end%
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 
 </html>

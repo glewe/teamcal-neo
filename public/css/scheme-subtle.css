@@ -1,0 +1,236 @@
+/*!
+ * TeamCal Neo - Subtle color scheme
+ *
+ * Scoped to <html data-color-scheme="subtle">. Classic uses Bootstrap's stock
+ * colors and needs no overrides.
+ *
+ * All accent values are exposed as --tcn-scheme-* custom properties below.
+ * Swapping in a hand-tuned desaturation palette later only requires changing
+ * these definitions.
+ */
+
+:root[data-color-scheme="subtle"] {
+  --tcn-scheme-primary-text: var(--bs-primary-text-emphasis);
+  --tcn-scheme-primary-bg: var(--bs-primary-bg-subtle);
+  --tcn-scheme-primary-border: var(--bs-primary-border-subtle);
+
+  --tcn-scheme-secondary-text: var(--bs-secondary-text-emphasis);
+  --tcn-scheme-secondary-bg: var(--bs-secondary-bg-subtle);
+  --tcn-scheme-secondary-border: var(--bs-secondary-border-subtle);
+
+  --tcn-scheme-success-text: var(--bs-success-text-emphasis);
+  --tcn-scheme-success-bg: var(--bs-success-bg-subtle);
+  --tcn-scheme-success-border: var(--bs-success-border-subtle);
+
+  --tcn-scheme-info-text: var(--bs-info-text-emphasis);
+  --tcn-scheme-info-bg: var(--bs-info-bg-subtle);
+  --tcn-scheme-info-border: var(--bs-info-border-subtle);
+
+  --tcn-scheme-warning-text: var(--bs-warning-text-emphasis);
+  --tcn-scheme-warning-bg: var(--bs-warning-bg-subtle);
+  --tcn-scheme-warning-border: var(--bs-warning-border-subtle);
+
+  --tcn-scheme-danger-text: var(--bs-danger-text-emphasis);
+  --tcn-scheme-danger-bg: var(--bs-danger-bg-subtle);
+  --tcn-scheme-danger-border: var(--bs-danger-border-subtle);
+}
+
+/* --------------------------------------------------------------------------
+ * Text-bg utilities: card/panel headers, modal headers and badges.
+ * Bootstrap marks these color and background declarations !important, so the
+ * overrides need !important as well.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .text-bg-primary {
+  color: var(--tcn-scheme-primary-text) !important;
+  background-color: var(--tcn-scheme-primary-bg) !important;
+}
+
+:root[data-color-scheme="subtle"] .text-bg-secondary {
+  color: var(--tcn-scheme-secondary-text) !important;
+  background-color: var(--tcn-scheme-secondary-bg) !important;
+}
+
+:root[data-color-scheme="subtle"] .text-bg-success {
+  color: var(--tcn-scheme-success-text) !important;
+  background-color: var(--tcn-scheme-success-bg) !important;
+}
+
+:root[data-color-scheme="subtle"] .text-bg-info {
+  color: var(--tcn-scheme-info-text) !important;
+  background-color: var(--tcn-scheme-info-bg) !important;
+}
+
+:root[data-color-scheme="subtle"] .text-bg-warning {
+  color: var(--tcn-scheme-warning-text) !important;
+  background-color: var(--tcn-scheme-warning-bg) !important;
+}
+
+:root[data-color-scheme="subtle"] .text-bg-danger {
+  color: var(--tcn-scheme-danger-text) !important;
+  background-color: var(--tcn-scheme-danger-bg) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * Solid buttons. Outline and link buttons keep their own styling.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .btn-primary {
+  --tcn-btn-text: var(--tcn-scheme-primary-text);
+  --tcn-btn-bg: var(--tcn-scheme-primary-bg);
+  --tcn-btn-border: var(--tcn-scheme-primary-border);
+}
+
+:root[data-color-scheme="subtle"] .btn-secondary {
+  --tcn-btn-text: var(--tcn-scheme-secondary-text);
+  --tcn-btn-bg: var(--tcn-scheme-secondary-bg);
+  --tcn-btn-border: var(--tcn-scheme-secondary-border);
+}
+
+:root[data-color-scheme="subtle"] .btn-success {
+  --tcn-btn-text: var(--tcn-scheme-success-text);
+  --tcn-btn-bg: var(--tcn-scheme-success-bg);
+  --tcn-btn-border: var(--tcn-scheme-success-border);
+}
+
+:root[data-color-scheme="subtle"] .btn-info {
+  --tcn-btn-text: var(--tcn-scheme-info-text);
+  --tcn-btn-bg: var(--tcn-scheme-info-bg);
+  --tcn-btn-border: var(--tcn-scheme-info-border);
+}
+
+:root[data-color-scheme="subtle"] .btn-warning {
+  --tcn-btn-text: var(--tcn-scheme-warning-text);
+  --tcn-btn-bg: var(--tcn-scheme-warning-bg);
+  --tcn-btn-border: var(--tcn-scheme-warning-border);
+}
+
+:root[data-color-scheme="subtle"] .btn-danger {
+  --tcn-btn-text: var(--tcn-scheme-danger-text);
+  --tcn-btn-bg: var(--tcn-scheme-danger-bg);
+  --tcn-btn-border: var(--tcn-scheme-danger-border);
+}
+
+:root[data-color-scheme="subtle"] :is(.btn-primary, .btn-secondary, .btn-success, .btn-info, .btn-warning, .btn-danger) {
+  --bs-btn-color: var(--tcn-btn-text);
+  --bs-btn-bg: var(--tcn-btn-bg);
+  --bs-btn-border-color: var(--tcn-btn-border);
+  --bs-btn-hover-color: var(--tcn-btn-text);
+  --bs-btn-hover-bg: var(--tcn-btn-border);
+  --bs-btn-hover-border-color: var(--tcn-btn-border);
+  --bs-btn-active-color: var(--tcn-btn-text);
+  --bs-btn-active-bg: var(--tcn-btn-border);
+  --bs-btn-active-border-color: var(--tcn-btn-border);
+  --bs-btn-disabled-color: var(--tcn-btn-text);
+  --bs-btn-disabled-bg: var(--tcn-btn-bg);
+  --bs-btn-disabled-border-color: var(--tcn-btn-border);
+}
+
+/* --------------------------------------------------------------------------
+ * Alerts. Bootstrap 5.3 already uses the subtle/emphasis tokens for alerts;
+ * binding them to the scheme tokens keeps a future tuned palette consistent.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .alert-primary {
+  --bs-alert-color: var(--tcn-scheme-primary-text);
+  --bs-alert-bg: var(--tcn-scheme-primary-bg);
+  --bs-alert-border-color: var(--tcn-scheme-primary-border);
+  --bs-alert-link-color: var(--tcn-scheme-primary-text);
+}
+
+:root[data-color-scheme="subtle"] .alert-secondary {
+  --bs-alert-color: var(--tcn-scheme-secondary-text);
+  --bs-alert-bg: var(--tcn-scheme-secondary-bg);
+  --bs-alert-border-color: var(--tcn-scheme-secondary-border);
+  --bs-alert-link-color: var(--tcn-scheme-secondary-text);
+}
+
+:root[data-color-scheme="subtle"] .alert-success {
+  --bs-alert-color: var(--tcn-scheme-success-text);
+  --bs-alert-bg: var(--tcn-scheme-success-bg);
+  --bs-alert-border-color: var(--tcn-scheme-success-border);
+  --bs-alert-link-color: var(--tcn-scheme-success-text);
+}
+
+:root[data-color-scheme="subtle"] .alert-info {
+  --bs-alert-color: var(--tcn-scheme-info-text);
+  --bs-alert-bg: var(--tcn-scheme-info-bg);
+  --bs-alert-border-color: var(--tcn-scheme-info-border);
+  --bs-alert-link-color: var(--tcn-scheme-info-text);
+}
+
+:root[data-color-scheme="subtle"] .alert-warning {
+  --bs-alert-color: var(--tcn-scheme-warning-text);
+  --bs-alert-bg: var(--tcn-scheme-warning-bg);
+  --bs-alert-border-color: var(--tcn-scheme-warning-border);
+  --bs-alert-link-color: var(--tcn-scheme-warning-text);
+}
+
+:root[data-color-scheme="subtle"] .alert-danger {
+  --bs-alert-color: var(--tcn-scheme-danger-text);
+  --bs-alert-bg: var(--tcn-scheme-danger-bg);
+  --bs-alert-border-color: var(--tcn-scheme-danger-border);
+  --bs-alert-link-color: var(--tcn-scheme-danger-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Active and selected states.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .nav-pills {
+  --bs-nav-pills-link-active-color: var(--tcn-scheme-primary-text);
+  --bs-nav-pills-link-active-bg: var(--tcn-scheme-primary-bg);
+}
+
+:root[data-color-scheme="subtle"] .list-group {
+  --bs-list-group-active-color: var(--tcn-scheme-primary-text);
+  --bs-list-group-active-bg: var(--tcn-scheme-primary-bg);
+  --bs-list-group-active-border-color: var(--tcn-scheme-primary-border);
+}
+
+:root[data-color-scheme="subtle"] .dropdown-menu {
+  --bs-dropdown-link-active-color: var(--tcn-scheme-primary-text);
+  --bs-dropdown-link-active-bg: var(--tcn-scheme-primary-bg);
+}
+
+:root[data-color-scheme="subtle"] .pagination {
+  --bs-pagination-color: var(--tcn-scheme-primary-text);
+  --bs-pagination-hover-color: var(--tcn-scheme-primary-text);
+  --bs-pagination-hover-bg: var(--tcn-scheme-primary-bg);
+  --bs-pagination-hover-border-color: var(--tcn-scheme-primary-border);
+  --bs-pagination-focus-color: var(--tcn-scheme-primary-text);
+  --bs-pagination-focus-bg: var(--tcn-scheme-primary-bg);
+  --bs-pagination-focus-box-shadow: 0 0 0 0.25rem var(--tcn-scheme-primary-border);
+  --bs-pagination-active-color: var(--tcn-scheme-primary-text);
+  --bs-pagination-active-bg: var(--tcn-scheme-primary-bg);
+  --bs-pagination-active-border-color: var(--tcn-scheme-primary-border);
+}
+
+/* Semantic table variants keep their own colors. */
+:root[data-color-scheme="subtle"] .table:not(.table-primary):not(.table-secondary):not(.table-success):not(.table-info):not(.table-warning):not(.table-danger) {
+  --bs-table-active-color: var(--bs-body-color);
+  --bs-table-active-bg: var(--tcn-scheme-primary-bg);
+  --bs-table-hover-color: var(--bs-body-color);
+  --bs-table-hover-bg: var(--tcn-scheme-secondary-bg);
+}
+
+/* Calendar upper-left label cells: month name (month view) and year (year view). */
+:root[data-color-scheme="subtle"] table.month th.m-monthname,
+:root[data-color-scheme="subtle"] table.year th.y-year {
+  color: var(--tcn-scheme-warning-text);
+  background-color: var(--tcn-scheme-warning-bg);
+}
+
+/* --------------------------------------------------------------------------
+ * Form focus and focus ring.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .form-control:focus,
+:root[data-color-scheme="subtle"] .form-select:focus,
+:root[data-color-scheme="subtle"] .form-check-input:focus {
+  border-color: var(--tcn-scheme-primary-text);
+  box-shadow: 0 0 0 0.25rem var(--tcn-scheme-primary-border);
+}
+
+/* --------------------------------------------------------------------------
+ * Content links. Component links and third-party widget links keep their own
+ * colors; :where() keeps the specificity low enough for the exclusions to work.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] :where(a:not(.btn):not(.nav-link):not(.navbar-brand):not(.sidebar-brand-link):not(.sidebar-link):not(.dropdown-item):not(.list-group-item):not(.page-link):not(.alert-link):not(.paginate_button):not(.dt-button):not(.ui-state-default):not(.ui-tabs-anchor):not(.carousel-control-prev):not(.carousel-control-next)) {
+  color: var(--tcn-scheme-primary-text);
+}

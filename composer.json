@@ -1,7 +1,7 @@
 {
   "name": "glewe/teamcal-neo",
-  "version": "6.1.1",
-  "build": "137",
+  "version": "6.2.0",
+  "build": "143",
   "description": "A web application of a day-based calendar and scheduling tool.",
   "type": "project",
   "license": "GPL-3.0-or-later",
@@ -21,7 +21,7 @@
     "ext-mbstring": "*",
     "ext-pdo": "*",
     "ext-pdo_mysql": "*",
-    "phpmailer/phpmailer": "^7.3",
+    "phpmailer/phpmailer": "^7.4",
     "robthree/twofactorauth": "^3.0",
     "twig/twig": "^3.31.1",
     "vlucas/phpdotenv": "^5.8",

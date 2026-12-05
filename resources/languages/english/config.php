@@ -23,6 +23,10 @@ $LANG['config_tab_login'] = 'Login';
 $LANG['config_tab_registration'] = 'Registration';
 $LANG['config_tab_system'] = 'System';
 $LANG['config_tab_theme'] = 'Theme';
+$LANG['config_tab_appearance'] = 'Appearance';
+
+$LANG['config_colorScheme'] = 'Color Scheme';
+$LANG['config_colorScheme_comment'] = 'Select the color scheme for the user interface. Users can override this in their profile.';
 $LANG['config_tab_user'] = 'User';
 $LANG['config_tab_gdpr'] = 'GDPR';
 
@@ -67,11 +71,6 @@ $LANG['config_defaultHomepage_home'] = 'Welcome Page';
 $LANG['config_defaultHomepage_calendarview'] = 'Calendar';
 $LANG['config_defaultLanguage'] = 'Default Language';
 $LANG['config_defaultLanguage_comment'] = 'TeamCal Neo is distributed in English, German, Spanish and French. The administrator might have added more languages. Chose the default language of your installation here.';
-$LANG['config_defaultMenu'] = 'Menu Position';
-$LANG['config_defaultMenu_comment'] = 'The TeamCal Neo menu can either be shown horizontally at the top or vertically on the left. The vertical menu is only suited for wide screens while the horizontal menu
- also adjusts to narrow screens (responsive). The user can change this setting individually in his profile.';
-$LANG['config_defaultMenu_navbar'] = 'Horizontal Top';
-$LANG['config_defaultMenu_sidebar'] = 'Vertical Left';
 $LANG['config_disableTfa'] = 'Disable Two Factor Authentication';
 $LANG['config_disableTfa_comment'] = 'Disable the Two Factor Authentication feature for all users. This will remove the 2FA setup page from the user profile and also delete all existing user 2FA secrets.';
 $LANG['config_emailConfirmation'] = 'Require e-mail Confirmation';
@@ -89,8 +88,6 @@ $LANG['config_footerCopyright'] = 'Footer Copyright Name';
 $LANG['config_footerCopyright_comment'] = 'Will be displayed in the upper left footer section. Just enter the name, the (current) year will be displayed automatically.';
 $LANG['config_footerCopyrightUrl'] = 'Footer Copyright URL';
 $LANG['config_footerCopyrightUrl_comment'] = 'Enter the URL to which the footer copyright name shall link to. If none is provided, just the name is displayed.';
-$LANG['config_footerSocialLinks'] = 'Social Links';
-$LANG['config_footerSocialLinks_comment'] = 'Enter all URLs to the social sites you want to link to from TeamCal Neo\'s footer. Separate them by semicolon. TeamCal Neo will identify them and place the proper icons in the footer.';
 $LANG['config_forceTfa'] = 'Force Two Factor Authentication';
 $LANG['config_forceTfa_comment'] = 'Force users to setup a two factor authentication, e.g. via Google or Microsoft Authenticator. If a user has not setup 2FA yet, he will be redirected to the setup page after regular login.';
 
@@ -138,10 +135,10 @@ $LANG['config_licDeregister'] = 'De-Register Domain';
 $LANG['config_licDeregister_comment'] = 'You can deregister this TeamCal Neo domain from your license, e.g. to move your instance to a different domain. Deregister it here and then register it from the new domain.';
 $LANG['config_logLanguage'] = 'Log Language';
 $LANG['config_logLanguage_comment'] = 'This setting sets the language for the system log entries.';
-$LANG['config_mailFrom'] = 'Mail From';
-$LANG['config_mailFrom_comment'] = 'Specify a name to be shown as sender of notification e-mails.';
-$LANG['config_mailReply'] = 'Mail Reply-To';
-$LANG['config_mailReply_comment'] = 'Specify an e-mail address to reply to for notification e-mails. This field must contain a valid e-mail address. If that is not the case a dummy e-mail address will be saved.';
+$LANG['config_mailFrom'] = 'Mail Sender Name';
+$LANG['config_mailFrom_comment'] = 'Specify a name to be shown as sender of e-mails.';
+$LANG['config_mailReply'] = 'Mail Sender Address';
+$LANG['config_mailReply_comment'] = 'The address that all e-mails of the application are sent from. Replies go to this address, except replies to e-mails from the Message Editor, which go to their author. Most mail providers only accept the address of the SMTP account or one of its aliases. This field must contain a valid e-mail address. If that is not the case a dummy e-mail address will be saved.';
 $LANG['config_mailSMTP'] = 'Use external SMTP server';
 $LANG['config_mailSMTP_comment'] = 'Use an external SMTP server instead of the PHP mail() function to send out eMails. This feature requires the PEAR
  Mail package to be installed on your server. Many hosters install this package by default. It is also necessary for SMTP to work, that your TcNeo

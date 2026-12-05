@@ -1,6 +1,8 @@
-﻿<p><strong>Un compte utilisateur %app_name% vient d'être créé pour vous.</strong></p>
-<p>Veuillez utiliser la <a href="%app_url%/index.php?action=login">page de connexion</a> pour vous connecter.</p>
-<p>Vos identifiants sont :<br>
-Nom d'utilisateur : %username%<br>
-Mot de passe : %password%</p>
-<p>Assurez-vous de changer votre mot de passe immédiatement après votre première connexion sur votre <a href="%app_url%/index.php?action=profile&profile=%username%">page de profil</a>.</p>
+<p>Un compte utilisateur %app_name% vient d'être créé pour vous.</p>
+%box_start%
+<p>Nom d'utilisateur : %username%</p>
+%box_end%
+<p>Veuillez définir votre mot de passe à l'aide du bouton ci-dessous. Le lien est valable 7 jours.</p>
+%button%
+<p>Vous pourrez ensuite vous connecter sur la <a href="%app_url%/index.php?action=login">page de connexion</a>.</p>
+<p>Si le lien a expiré, demandez-en un nouveau via <a href="%app_url%/index.php?action=passwordrequest">mot de passe oublié</a>.</p>

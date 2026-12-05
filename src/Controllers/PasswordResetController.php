@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\BaseController;
 use App\Models\UserModel;
+use App\Services\PasswordTokenService;
 
 /**
  * Password Reset Controller
@@ -27,6 +28,7 @@ class PasswordResetController extends BaseController
   public function execute(): void {
 
     $UP           = new UserModel($this->dbModel->db, $this->CONF);
+    $tokenService = new PasswordTokenService($this->userOptionModel);
     $missingData  = false;
     $tokenExpired = false;
     $token        = '';
@@ -37,11 +39,7 @@ class PasswordResetController extends BaseController
         $missingData = true;
       }
       else {
-        $now    = date('YmdHis');
-        $expiry = $this->userOptionModel->read($UP->username, 'pwdTokenExpiry');
-        if ($now > $expiry) {
-          $tokenExpired = true;
-        }
+        $tokenExpired = $tokenService->expired($UP->username);
       }
     }
     else {
@@ -99,8 +97,7 @@ class PasswordResetController extends BaseController
           $UP->password       = password_hash(trim($_POST['txt_password']), PASSWORD_DEFAULT);
           $UP->last_pw_change = date('YmdHis');
           $UP->update($UP->username);
-          $this->userOptionModel->deleteUserOption($UP->username, 'pwdToken');
-          $this->userOptionModel->deleteUserOption($UP->username, 'pwdTokenExpiry');
+          $tokenService->delete($UP->username);
 
           $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_pwd_reset", $UP->username);
 

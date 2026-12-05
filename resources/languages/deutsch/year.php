@@ -14,7 +14,7 @@ if (!defined('VALID_ROOT')) {
  */
 $LANG['year_selRegion'] = 'Region auswählen';
 $LANG['year_selUser'] = 'Nutzer auswählen';
-$LANG['year_showyearmobile'] = 'Der Jahreskalender dient der übersicht "auf den ersten Blick". Auf mobilen Geräten mit geringer Bildschirmbreite kann dies
+$LANG['year_showyearmobile'] = '<p>Der Jahreskalender dient der übersicht "auf den ersten Blick". Auf mobilen Geräten mit geringer Bildschirmbreite kann dies
       ohne horizontales Scrollen nicht erreicht werden.</p><p>Mit dem "Kalender anzeigen" Knopf kann die Anzeige aktiviert und horizontales Scrollen akzeptiert werden.</p>';
 $LANG['year_title'] = 'Jahreskalender %s für %s (Region: %s)';
 $LANG['year_pdf_title'] = 'Jahreskalender %s';

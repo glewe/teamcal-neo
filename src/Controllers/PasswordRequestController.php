@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\BaseController;
+use App\Services\PasswordTokenService;
 
 
 
@@ -33,8 +34,9 @@ class PasswordRequestController extends BaseController
     $viewData['email']         = '';
     $viewData['multipleUsers'] = false;
 
-    $alertData = [];
-    $showAlert = false;
+    $tokenService = new PasswordTokenService($this->userOptionModel);
+    $alertData    = [];
+    $showAlert    = false;
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
       $_POST = sanitize($_POST);
@@ -55,7 +57,7 @@ class PasswordRequestController extends BaseController
 
         if (isset($_POST['btn_request_password'])) {
           if ($pwdUsers = $this->userModel->getAllForEmail($email)) {
-            if (count($pwdUsers) === 1 && $this->recentlyRequested((string) $pwdUsers[0]['username'])) {
+            if (count($pwdUsers) === 1 && $tokenService->recentlyIssued((string) $pwdUsers[0]['username'])) {
               // Same answer as a sent mail, but no new token or mail (no mail bombing)
               $showAlert            = true;
               $alertData['type']    = 'success';
@@ -65,10 +67,7 @@ class PasswordRequestController extends BaseController
               $alertData['help']    = '';
             }
             elseif (count($pwdUsers) === 1) {
-              $token          = bin2hex(random_bytes(32));
-              $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
-              $this->userOptionModel->save($pwdUsers[0]['username'], 'pwdToken', $token);
-              $this->userOptionModel->save($pwdUsers[0]['username'], 'pwdTokenExpiry', $expiryDateTime);
+              $token     = $tokenService->create((string) $pwdUsers[0]['username']);
               $mailError = '';
               sendPasswordResetMail($pwdUsers[0]['email'], $pwdUsers[0]['username'], $pwdUsers[0]['lastname'], $pwdUsers[0]['firstname'], $token, $mailError);
               $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_pwd_request", $pwdUsers[0]['username']);
@@ -86,7 +85,7 @@ class PasswordRequestController extends BaseController
             else {
               // The chosen account must be one of the accounts of this e-mail address
               $chosen = (string) ($_POST['opt_user'] ?? '');
-              if ($chosen !== '' && in_array($chosen, array_column($pwdUsers, 'username'), true) && $this->recentlyRequested($chosen)) {
+              if ($chosen !== '' && in_array($chosen, array_column($pwdUsers, 'username'), true) && $tokenService->recentlyIssued($chosen)) {
                 $showAlert            = true;
                 $alertData['type']    = 'success';
                 $alertData['title']   = $this->LANG['alert_success_title'];
@@ -95,11 +94,8 @@ class PasswordRequestController extends BaseController
                 $alertData['help']    = '';
               }
               elseif ($chosen !== '' && in_array($chosen, array_column($pwdUsers, 'username'), true)) {
-                $pwdUser        = $this->userModel->findByName($chosen);
-                $token          = bin2hex(random_bytes(32));
-                $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
-                $this->userOptionModel->save($this->userModel->username, 'pwdToken', $token);
-                $this->userOptionModel->save($this->userModel->username, 'pwdTokenExpiry', $expiryDateTime);
+                $this->userModel->findByName($chosen);
+                $token     = $tokenService->create($this->userModel->username);
                 $mailError = '';
                 sendPasswordResetMail($this->userModel->email, $this->userModel->username, $this->userModel->lastname, $this->userModel->firstname, $token, $mailError);
                 $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_pwd_request", $this->userModel->username);
@@ -150,27 +146,5 @@ class PasswordRequestController extends BaseController
     }
 
     $this->render('passwordrequest', $viewData);
-  }
-
-  /** Minimum time between two reset mails for the same account. */
-  private const REQUEST_INTERVAL = 300;
-
-  //---------------------------------------------------------------------------
-  /**
-   * Whether a reset token was issued for the account in the last few minutes.
-   *
-   * The token expires one day after it was issued (see above), so the issue
-   * time is the expiry minus one day. Repeated requests within the interval
-   * send no further mail, so the form cannot be used to flood a mailbox.
-   *
-   * @param string $username Account
-   */
-  private function recentlyRequested(string $username): bool {
-    $expiry = $this->userOptionModel->read($username, 'pwdTokenExpiry');
-    if (!$expiry || !preg_match('/^\d{14}$/', $expiry)) {
-      return false;
-    }
-    $issued = strtotime($expiry . ' -1 day');
-    return $issued !== false && (time() - $issued) < self::REQUEST_INTERVAL;
   }
 }

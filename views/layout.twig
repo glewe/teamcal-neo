@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ LANG.html_locale }}" data-bs-theme="auto" data-width="narrow">
+<html lang="{{ LANG.html_locale }}" data-bs-theme="auto" data-color-scheme="{{ htmlData.colorScheme|default('classic') }}" data-width="narrow">
   <head>
     <!--
     ===============================================================================
@@ -47,6 +47,22 @@
       <meta http-equiv="pragma" content="no-cache" />
     {% endif %}
 
+    <!-- Sidebar state: set before the first paint, see public/js/layout.js -->
+    <script>
+      (function () {
+        var read = function (key) {
+          try { return localStorage.getItem(key); } catch (e) { return null; }
+        };
+        var narrow = read('tcnSidebarNarrow');
+        if (read('tcnSidebarHidden') === '1') {
+          document.documentElement.classList.add('sidebar-hidden');
+        }
+        if (narrow === '1' || (narrow === null && window.matchMedia('(min-width: 769px) and (max-width: 1199.98px)').matches)) {
+          document.documentElement.classList.add('sidebar-narrow');
+        }
+      })();
+    </script>
+
     <!-- Theme CSS -->
     <link rel="stylesheet" href="public/themes/bootstrap/{{ constant('BOOTSTRAP_VER')}}/css/bootstrap.min.css">
 
@@ -74,6 +90,10 @@
     <!-- TeamCalNeo CSS -->
     <link
     rel="stylesheet" href="public/css/teamcalneo.min.css?v={{ constant('APP_VER') }}">
+
+    <!-- TeamCal Neo Color Scheme CSS -->
+    <link
+    rel="stylesheet" href="public/css/scheme-subtle.min.css?v={{ constant('APP_VER') }}">
 
     <!-- Coloris picker -->
     <link rel="stylesheet" href="public/addons/coloris/{{ constant('COLORIS_VER') }}/dist/coloris.min.css">
@@ -184,62 +204,39 @@
       <i class="fas fa-chevron-up fa-2x text-white"></i>
     </a>
 
-    {# Menu/Navbar #}
-    {% include 'menu.twig' ignore missing %}
-    {# Note: navbar.twig currently acts as menu.php #}
+    {# Sidebar #}
+    {% include 'sidebar.twig' %}
 
-    <div class="tcn-content">{% block content %}{% endblock %}</div>
+    <div class="wrapper">
 
-    {# Footer #}
-    <footer class="footer fs-small">
-      <div class="container-fluid">
-        <div class="row">
-          <div class="col-lg-3 col-md-3 col-sm-3 text-start">
-            <ul class="list-unstyled">
-              {% set footerCopyright = "" %}
-              {% if configModel.read('footerCopyright') %}
-                {% set footerCopyright = "&copy; " ~ "now"|date("Y") ~ " by " %}
-                {% if configModel.read('footerCopyrightUrl') %}
-                  {% set footerCopyright = footerCopyright ~ '<a href="' ~ configModel.read('footerCopyrightUrl') ~ '" target="_blank">' ~ configModel.read('footerCopyright') ~ '</a>' %}
-                {% else %}
-                  {% set footerCopyright = footerCopyright ~ configModel.read('footerCopyright') %}
-                {% endif %}
-              {% endif %}
-              <li class="text-muted fs-small">{{ footerCopyright|raw }}</li>
-            </ul>
-          </div>
+    <header class="tcn-header noprint">
+      {% include 'navbar.twig' %}
+    </header>
 
-          <div class="col-lg-6 col-md-6 col-sm-6 text-center">
-            <ul class="list-unstyled">
-              <li class="text-muted size">
-                <a href="index.php?action=about">{{ LANG.footer_about }}</a>
-                |
-                <a href="index.php?action=imprint">{{ LANG.footer_imprint }}</a>
-                |
-                <a href="index.php?action=dataprivacy">{{ LANG.footer_dataprivacy }}</a>
-              </li>
-              <li class="text-muted fst-italic fs-small mt-1">{{ constant('APP_POWERED')|raw }}</li>
-            </ul>
-          </div>
-
-          <div class="col-lg-3 col-md-3 col-sm-3 text-end">
-            {% if configModel.read('footerSocialLinks') %}
-              {% set socialLinksArray = configModel.read('footerSocialLinks')|split(';') %}
-              {% for url in socialLinksArray %}
-                {% if url|length %}
-                  <span class="social-icon">
-                    <a href="{{ url }}" target="_blank" rel="noopener">
-                      <i class="fab fa-lg"></i>
-                    </a>
-                  </span>
-                {% endif %}
-              {% endfor %}
-            {% endif %}
+    <main class="tcn-content pt-4 px-3">
+      {% if appStatus.maintenance and userData.roleid == '1' %}
+        <!-- Under Maintenance -->
+        <div class="container content">
+          <div class="col-lg-12">
+            {% set alertData = {
+              'type': 'danger',
+              'title': LANG.alert_alert_title,
+              'subject': LANG.alert_maintenance_subject,
+              'text': LANG.alert_maintenance_text,
+              'help': LANG.alert_maintenance_help
+            } %}
+            {{ createAlertBox(alertData)|raw }}
           </div>
         </div>
-      </div>
+      {% endif %}
 
-    </footer>
+      {% block content %}{% endblock %}
+    </main>
+
+    {# Footer #}
+    {% include 'fragments/footer.twig' %}
+
+    </div>{# .wrapper #}
 
     <!-- Bootstrap Javascript -->
     <script src="public/themes/bootstrap/{{ constant('BOOTSTRAP_VER') }}/js/bootstrap.bundle.min.js"></script>
@@ -249,6 +246,12 @@
 
     <!-- TeamCal Neo Width Mode Switcher -->
     <script src="public/js/width-modes.min.js?v={{ constant('APP_VER') }}"></script>
+
+    <!-- TeamCal Neo Color Scheme Preview -->
+    <script src="public/js/color-schemes.min.js?v={{ constant('APP_VER') }}"></script>
+
+    <!-- TeamCal Neo Page Layout (sidebar) -->
+    <script src="public/js/layout.min.js?v={{ constant('APP_VER') }}"></script>
 
     <script>
       $(document).ready(function () {

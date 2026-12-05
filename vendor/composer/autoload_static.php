@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInita0915656162ceea7611c63d576778ce3
+class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
 {
     public static $files = array (
         '320cde22f66dd4f5d3fd621d3e88b98f' => __DIR__ . '/..' . '/symfony/polyfill-ctype/bootstrap.php',
@@ -191,6 +191,7 @@ class ComposerStaticInita0915656162ceea7611c63d576778ce3
         'App\\Exceptions\\InstallationException' => __DIR__ . '/../..' . '/src/Exceptions/InstallationException.php',
         'App\\Exceptions\\RouterException' => __DIR__ . '/../..' . '/src/Exceptions/RouterException.php',
         'App\\Exceptions\\TemplateException' => __DIR__ . '/../..' . '/src/Exceptions/TemplateException.php',
+        'App\\Helpers\\ColorScheme' => __DIR__ . '/../..' . '/src/Helpers/ColorScheme.php',
         'App\\Helpers\\LanguageLoader' => __DIR__ . '/../..' . '/src/Helpers/LanguageLoader.php',
         'App\\Models\\AbsenceDayModel' => __DIR__ . '/../..' . '/src/Models/AbsenceDayModel.php',
         'App\\Models\\AbsenceGroupModel' => __DIR__ . '/../..' . '/src/Models/AbsenceGroupModel.php',
@@ -226,6 +227,9 @@ class ComposerStaticInita0915656162ceea7611c63d576778ce3
         'App\\Services\\CaptchaService' => __DIR__ . '/../..' . '/src/Services/CaptchaService.php',
         'App\\Services\\LdapService' => __DIR__ . '/../..' . '/src/Services/LdapService.php',
         'App\\Services\\LegacyImportService' => __DIR__ . '/../..' . '/src/Services/LegacyImportService.php',
+        'App\\Services\\MailCatalog' => __DIR__ . '/../..' . '/src/Services/MailCatalog.php',
+        'App\\Services\\MailRenderer' => __DIR__ . '/../..' . '/src/Services/MailRenderer.php',
+        'App\\Services\\PasswordTokenService' => __DIR__ . '/../..' . '/src/Services/PasswordTokenService.php',
         'App\\Services\\UserService' => __DIR__ . '/../..' . '/src/Services/UserService.php',
         'Attribute' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
@@ -1183,10 +1187,10 @@ class ComposerStaticInita0915656162ceea7611c63d576778ce3
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInita0915656162ceea7611c63d576778ce3::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInita0915656162ceea7611c63d576778ce3::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$classMap;
 
         }, null, ClassLoader::class);
     }

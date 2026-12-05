@@ -5,18 +5,10 @@
     /* Make the body take full viewport height */
     html, body {
       height: 100%;
-      padding-top: 0 !important;
     }
-    #mainSidebar,
-    #mainNavbar {
-      display: flex !important;
-      flex-direction: column !important;
-      min-height: 100vh !important;
-    }
-    /* Let the content area use the remaining height so the wrapper can center vertically */
-    body.tcn-body > main > .tcn-content {
+    /* Let the content area use the remaining height so the dialog can be centred vertically */
+    .tcn-content {
       display: flex;
-      flex: 1 1 auto;
       flex-direction: column;
     }
     .login-wrapper {

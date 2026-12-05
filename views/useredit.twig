@@ -1,5 +1,6 @@
 {% extends "layout.twig" %}
 {% import "macros/form.twig" as macros %}
+{% import "macros/color_scheme_preview.twig" as colorPreview %}
 
 {% block content %}
   <!-- ====================================================================
@@ -301,6 +302,7 @@
                         {% set tabindex = tabindex + 1 %}
                         {{ macros.form_group(formObject, colsleft, colsright, tabindex) }}
                       {% endfor %}
+                      {{ colorPreview.preview(LANG, LANG.profile_colorScheme) }}
                     </div>
                   {% endif %}
 

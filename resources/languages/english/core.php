@@ -278,13 +278,40 @@ $LANG['configapp_title'] = 'Application Configuration';
 //
 // Email
 //
-$LANG['email_subject_absence_approval'] = 'TeamCal Neo Absence Approval Needed';
+$LANG['email_button_fallback'] = 'If the button does not work, copy this address into your browser:';
+$LANG['email_button_open_app'] = 'Open %app_name%';
+$LANG['email_button_open_user'] = 'Open user';
+$LANG['email_button_set_password'] = 'Set password';
+$LANG['email_button_verify_account'] = 'Verify account';
+$LANG['email_message_from'] = 'Message from %sender%';
+$LANG['email_heading_absence_approval'] = 'Absence approval needed';
+$LANG['email_heading_absence_changed'] = 'Absence type changed';
+$LANG['email_heading_absence_created'] = 'Absence type created';
+$LANG['email_heading_absence_deleted'] = 'Absence type deleted';
+$LANG['email_heading_group_changed'] = 'Group changed';
+$LANG['email_heading_group_created'] = 'Group added';
+$LANG['email_heading_group_deleted'] = 'Group deleted';
+$LANG['email_heading_holiday_changed'] = 'Holiday changed';
+$LANG['email_heading_holiday_created'] = 'Holiday added';
+$LANG['email_heading_holiday_deleted'] = 'Holiday deleted';
+$LANG['email_heading_month_changed'] = 'Month changed';
+$LANG['email_heading_role_changed'] = 'Role changed';
+$LANG['email_heading_role_created'] = 'Role added';
+$LANG['email_heading_role_deleted'] = 'Role deleted';
+$LANG['email_heading_user_account_created'] = 'Your new account';
+$LANG['email_heading_user_account_needs_approval'] = 'Account needs approval';
+$LANG['email_heading_user_account_registered'] = 'Verify your account';
+$LANG['email_heading_user_account_verify_mismatch'] = 'Verification code mismatch';
+$LANG['email_heading_user_changed'] = 'User account changed';
+$LANG['email_heading_user_created'] = 'User account added';
+$LANG['email_heading_user_deleted'] = 'User account deleted';
+$LANG['email_heading_user_pwdreq'] = 'Password reset';
+$LANG['email_heading_usercal_changed'] = 'User calendar changed';
+$LANG['email_subject_absence_approval'] = '%app_name% Absence Approval Needed';
 $LANG['email_subject_group_changed'] = '%app_name% Group Changed';
 $LANG['email_subject_group_created'] = '%app_name% Group Created';
 $LANG['email_subject_group_deleted'] = '%app_name% Group Deleted';
 $LANG['email_subject_month_changed'] = '%app_name% Month Changed';
-$LANG['email_subject_month_created'] = '%app_name% Month Created';
-$LANG['email_subject_month_deleted'] = '%app_name% Month Deleted';
 $LANG['email_subject_absence_changed'] = '%app_name% Absence Type Changed';
 $LANG['email_subject_absence_created'] = '%app_name% Absence Type Created';
 $LANG['email_subject_absence_deleted'] = '%app_name% Absence Type Deleted';
@@ -302,6 +329,7 @@ $LANG['email_subject_user_account_mismatch'] = '%app_name% User Account Verifica
 $LANG['email_subject_user_account_needs_approval'] = '%app_name% User Account Needs Approval';
 $LANG['email_subject_user_account_registered'] = '%app_name% User Account Registered';
 $LANG['email_subject_usercal_changed'] = '%app_name% User Calendar Changed';
+$LANG['email_usercal_no_absences'] = 'There are no absences in this month.';
 
 //
 // Error Messages
@@ -315,7 +343,7 @@ $LANG['footer_home'] = 'Home';
 $LANG['footer_help'] = 'Help';
 $LANG['footer_about'] = 'About';
 $LANG['footer_imprint'] = 'Imprint';
-$LANG['footer_dataprivacy'] = 'Data Privacy Policy';
+$LANG['footer_dataprivacy'] = 'Privacy Policy';
 
 //
 // Home Page
@@ -387,6 +415,8 @@ $LANG['mnu_admin_config'] = 'System Settings';
 $LANG['mnu_admin_database'] = 'Database Maintenance';
 $LANG['mnu_admin_declination'] = 'Declination Rules';
 $LANG['mnu_admin_env'] = 'Environment';
+$LANG['mnu_admin_group_calendar'] = 'Calendar';
+$LANG['mnu_admin_group_system'] = 'System';
 $LANG['mnu_admin_groups'] = 'Groups';
 $LANG['mnu_admin_holidays'] = 'Holidays';
 $LANG['mnu_admin_patterns'] = 'Absence Patterns';
@@ -433,6 +463,9 @@ $LANG['mnu_view_year'] = 'Calendar (Year)';
 $LANG['mnu_width'] = 'Screen';
 $LANG['mnu_width_narrow'] = 'Normal Mode';
 $LANG['mnu_width_wide'] = 'Wide Mode';
+$LANG['sidebar_close'] = 'Close menu';
+$LANG['sidebar_narrow'] = 'Shrink the sidebar to icons or expand it';
+$LANG['sidebar_toggle'] = 'Show or hide the sidebar';
 
 //
 // Modal dialogs
@@ -463,3 +496,11 @@ $LANG['status_ut_manager'] = 'Manager of group: ';
 $LANG['status_ut_director'] = 'Director';
 $LANG['status_ut_assistant'] = 'Assistant';
 $LANG['status_ut_admin'] = 'Administrator';
+
+$LANG['mnu_color_scheme'] = 'Color scheme';
+
+$LANG['colorScheme_classic'] = 'Classic';
+$LANG['colorScheme_subtle'] = 'Subtle';
+$LANG['colorScheme_preview'] = 'Preview';
+$LANG['colorScheme_previewLink'] = 'Sample link';
+$LANG['colorScheme_previewActive'] = 'Active item';

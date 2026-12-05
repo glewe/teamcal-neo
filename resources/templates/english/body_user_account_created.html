@@ -1,6 +1,8 @@
-<p><strong>A %app_name% user account has just been created for you for.</strong></p>
-<p>Please use the <a href="%app_url%/index.php?action=login">login page</a> to log in.</p>
-<p>Your credentials are:<br>
-Username: %username%<br>
-Password: %password%</p>
-<p>Make sure to change your password right after your first login on your <a href="%app_url%/index.php?action=profile&profile=%username%">profile page</a>.</p>
+<p>A %app_name% user account has just been created for you.</p>
+%box_start%
+<p>Username: %username%</p>
+%box_end%
+<p>Please set your password with the button below. The link is valid for 7 days.</p>
+%button%
+<p>After that you can log in on the <a href="%app_url%/index.php?action=login">login page</a>.</p>
+<p>If the link has expired, request a new one with <a href="%app_url%/index.php?action=passwordrequest">forgot password</a>.</p>

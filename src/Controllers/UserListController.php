@@ -6,6 +6,7 @@ namespace App\Controllers;
 use App\Core\BaseController;
 use App\Models\LicenseModel;
 use App\Models\UserModel;
+use App\Services\PasswordTokenService;
 use DateTime;
 
 /**
@@ -343,12 +344,10 @@ class UserListController extends BaseController
    */
   private function handleResetPassword(bool &$showAlert, array &$alertData): void {
     $selected_users = $_POST['chk_userActive'] ?? [];
+    $tokenService   = new PasswordTokenService($this->userOptionModel);
     foreach ($selected_users as $su => $value) {
       $this->userModel->findByName($value);
-      $token          = bin2hex(random_bytes(32));
-      $expiryDateTime = date('YmdHis', (int) strtotime(date('YmdHis') . ' +1 day'));
-      $this->userOptionModel->save($this->userModel->username, 'pwdToken', $token);
-      $this->userOptionModel->save($this->userModel->username, 'pwdTokenExpiry', $expiryDateTime);
+      $token = $tokenService->create($this->userModel->username);
       sendPasswordResetMail($this->userModel->email, $this->userModel->username, $this->userModel->lastname, $this->userModel->firstname, $token);
       $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_user_pwd_reset", $this->userModel->username);
     }

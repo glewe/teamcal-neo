@@ -1,5 +1,119 @@
 # TeamCal Neo Upgrade Information
 
+## [6.1.x] -> [6.2.0]
+
+6.2.0 brings a new page layout: one sidebar and one navbar for everyone. Your data stays
+as it is. The menu position setting is gone and there is a new color scheme setting; an
+upgrade script updates the database accordingly.
+
+**Requirements:** unchanged from 6.1 (PHP 8.2 or newer, MariaDB 10.4+ or MySQL 8.0+).
+You can upgrade from any 6.1.x version. Older versions: upgrade to 6.1.0 first.
+
+### Before you start
+
+1. **Back up your files and your database.** In phpMyAdmin: select your database, click
+   **Export**, choose **Custom** and save the `.sql` file. Download the whole TeamCal Neo
+   folder with your FTP client.
+2. Optional: switch on *Under Maintenance* (Administration -> System Settings) so that
+   nobody works in the calendar while you upgrade.
+
+### Replace the files
+
+3. Delete all files and folders from your TeamCal Neo installation directory, **except**:
+   - the `.env` file (your database connection and secrets), and
+   - the folder `public/upload` (your users' avatars and attachments).
+
+   If your FTP client cannot delete some files in `temp` or `cache` (on some servers PHP
+   owns them), leave them; step 9 takes care of it.
+4. Download the new release and unzip all files into the same directory.
+   **Make sure the `.htaccess` files are uploaded too.** Many FTP clients hide files
+   starting with a dot.
+   If your FTP client asks whether to overwrite files in `public/upload`, choose **skip**.
+5. Delete `installation.php` from the root directory.
+6. If PHP runs as another user than your FTP user (for example on a NAS or your own
+   server), make the folders `cache`, `temp` and `temp/twig` writable for it again, as
+   after the installation. Otherwise the pages show "Unable to create the cache directory".
+
+### Update the database
+
+7. Remove the stored values of the menu position setting and add the color scheme
+   setting. TeamCal Neo 6.2.0 also runs without this step (it ignores rows that are left
+   behind and uses the *Classic* color scheme), but the database structure check reports
+   the missing setting until it is added. Use **one** of these ways:
+   - **phpMyAdmin (most hosting packages):** run the four statements in
+     `sql/update_6.1.x_to_6.2.0.sql`. Replace the table prefix `tcneo_` first if your
+     `DB_PREFIX` in `.env` is different.
+   - **Command line (SSH):** in the TeamCal Neo folder run
+     `php sql/migrate_6.1.x_to_6.2.0.php --dry-run` to see what will be done, then
+     `php sql/migrate_6.1.x_to_6.2.0.php --confirm-backup`. The script can be run again
+     safely.
+
+     The script expects the database index added in 6.1.0. That index was optional for
+     running 6.1. If the script reports that it is missing, add it first, with
+     `php sql/migrate_6.0.x_to_6.1.0.php --confirm-backup` or on
+     **Administration -> Database Maintenance**, tab **Repair** (see step 7 of the 6.1.0
+     instructions below), and run the 6.2.0 script again.
+
+### Check
+
+8. Open TeamCal Neo, log in as administrator and check that the footer shows version
+   6.2.0. Open the calendar and a few pages from the sidebar.
+9. If any page looks broken or shows old content, open
+   **Administration -> System Settings**, tab **System**, and click **Clear Cache**, and
+   reload the page in your browser.
+10. Switch *Under Maintenance* off again, if you switched it on.
+
+### What changes for your users
+
+- **One layout:** a sidebar with the sections View, Edit and Administration, and a navbar
+  with Help, Language, Theme, Screen width, Notifications and the user menu. The menu
+  position setting is gone from the System Settings and from the user profile.
+- **Sidebar:** it can be hidden completely (button in the navbar) or shrunk to icons
+  (button at its bottom). The browser remembers the choice. On phones it opens as an
+  overlay.
+- **Notifications:** a bell in the navbar shows how many messages you have.
+- **Language:** logged-in users switch the language in the navbar.
+- **Screen width:** *Wide Mode* widens the page content only.
+- **Footer:** copyright, About, Privacy Policy and Imprint, and the version. The Privacy
+  Policy link appears only if the data privacy page is enabled. The social media icons are
+  no longer shown, and their field is gone from the System Settings; the stored value is
+  kept.
+- **Printing:** the sidebar and navbar are not printed.
+- **Emails:** all emails have a new, dark design and greet the recipient by name. The
+  email about a new account contains a link to set the password (valid for 7 days)
+  instead of the password. Links sent before the upgrade keep working. Subscribers
+  without an email address get no notifications.
+- **Mail settings:** "Mail Reply-To" is now called "Mail Sender Address", because all
+  emails are sent from it. This includes emails from the Message Editor, which used the
+  address of the author before; replies to them still go to the author.
+
+### If you customized the emails
+
+The upgrade overwrites the files in `resources/templates` and the language files. Do not
+copy old templates back: they do not fit the new layout. Make your changes again in the
+new files:
+
+- The layout is `resources/templates/email_html.html`. The icon is attached to the email
+  and shown with `cid:%icon_cid%`. The copyright bar between `%copyright_start%` and
+  `%copyright_end%` shows the name and URL of the footer tab in System Settings.
+- The texts are in `resources/templates/<language>/`. `%name%` is the name of the
+  recipient. In a body file, `%box_start%` and `%box_end%` enclose a highlighted box, and
+  `%button%` marks the place of the button. `intro.html` and `footer.html` are placed
+  inside a paragraph, so they must not contain `<p>`.
+- Subjects, headings and button labels are the `email_...` texts in
+  `resources/languages/<language>/core.php`.
+- `body_user_account_activated.html` and `body_month_created.html` are gone; nothing used
+  them.
+
+Links in emails use the address under which TeamCal Neo is opened. We recommend to set it
+in `.env`, for example `APPLICATION_URL=https://your-domain.com/tcneo/`.
+
+### Going back to 6.1
+
+Put back the files you downloaded in step 1. If you ran the cleanup, also import the
+`.sql` file of step 1, because 6.1 expects the removed setting (data entered after the
+upgrade is then lost).
+
 ## [6.0.x] -> [6.1.0]
 
 6.1.0 keeps the look, the features and the data of 6.0. Under the hood the pages load

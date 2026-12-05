@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\BaseController;
 use App\Models\UserModel;
+use App\Services\PasswordTokenService;
 
 /**
  * User Add Controller
@@ -101,7 +102,9 @@ class UserAddController extends BaseController
 
           $mailError = '';
           if (isset($_POST['chk_create_mail'])) {
-            sendAccountCreatedMail($UP->email, $UP->username, $_POST['txt_password'], $mailError);
+            // No password goes into an email: the user sets one through the link
+            $token = (new PasswordTokenService($this->userOptionModel))->create($UP->username, PasswordTokenService::NEW_ACCOUNT_DAYS);
+            sendAccountCreatedMail($UP->email, $UP->username, $token, $mailError);
           }
 
           if ($this->allConfig['emailNotifications']) {

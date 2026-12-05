@@ -69,7 +69,9 @@ class MessageEditController extends BaseController
     $msgsent    = false;
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST)) {
-      $_POST = sanitize($_POST);
+      // sanitize() joins all lines; the email keeps them, and the renderer escapes the text
+      $messageText = isset($_POST['txt_text']) && is_string($_POST['txt_text']) ? $_POST['txt_text'] : '';
+      $_POST       = sanitize($_POST);
 
       if (!$this->validCsrfToken()) {
         $this->renderAlert('warning', $this->LANG['alert_alert_title'], $this->LANG['alert_csrf_invalid_subject'], $this->LANG['alert_csrf_invalid_text'], $this->LANG['alert_csrf_invalid_help']);
@@ -163,10 +165,10 @@ class MessageEditController extends BaseController
             }
 
             if ($sendMail) {
-              $from = strlen($this->userLoggedIn->email) ? ltrim(mb_encode_mimeheader($this->userLoggedIn->firstname . " " . $this->userLoggedIn->lastname)) . " <" . $this->userLoggedIn->email . ">" : '';
-              $to   = implode(',', $toEmails);
+              $to        = implode(',', $toEmails);
+              $name      = trim($this->userLoggedIn->firstname . ' ' . $this->userLoggedIn->lastname);
               $mailError = '';
-              if (sendEmail($to, stripslashes($_POST['txt_subject']), stripslashes($_POST['txt_text']), $from, $mailError)) {
+              if (sendUserMessageMail($to, $_POST['txt_subject'], $messageText, $name !== '' ? $name : $this->userLoggedIn->username, (string) $this->userLoggedIn->email, $mailError)) {
                 $this->logModel->logEvent("logMessage", $this->userLoggedIn->username, "log_msg_email", $this->userLoggedIn->username . " -> " . $to);
                 $showAlert            = true;
                 $alertData['type']    = 'success';

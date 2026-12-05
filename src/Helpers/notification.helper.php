@@ -15,305 +15,243 @@ if (!defined('VALID_ROOT')) {
 
 //-----------------------------------------------------------------------------
 /**
- * If a user was added or updated we send him an info to let him know.
- * Esepcially when he was added he needs to know what URL to navigate to and
- * how to login.
+ * The renderer of the application. It is kept for the request, so that the
+ * language files are read only once for any number of emails.
  *
- * @param string $password The password created
- * @param string $errorMessage Error message (optional, passed by reference)
- *
- * @return bool True if email was sent successfully, false otherwise
+ * @return \App\Services\MailRenderer
  */
-function sendAccountCreatedMail(string $email, string $username, string $password, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $logModel, $userOptionModel;
+function mailRenderer(): \App\Services\MailRenderer {
+  global $configModel;
+  static $renderers = [];
 
-  //
-  // Input validation
-  //
+  $appTitle      = (string) $configModel->read('appTitle');
+  $copyrightName = (string) $configModel->read('footerCopyright');
+  $copyrightUrl  = (string) $configModel->read('footerCopyrightUrl');
+  return $renderers[implode("\n", [$appTitle, $copyrightName, $copyrightUrl])] ??= new \App\Services\MailRenderer(
+    WEBSITE_ROOT . '/resources/templates',
+    WEBSITE_ROOT . '/resources/languages',
+    WEBSITE_ROOT . '/public/images/icons/tcn-icon-128.png',
+    $appTitle,
+    WEBSITE_URL,
+    $copyrightName,
+    $copyrightUrl
+  );
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * The language of the emails to a user: the user's own setting, else the
+ * default language of the application.
+ *
+ * @param string $username The username
+ *
+ * @return string Language name
+ */
+function mailLanguage(string $username): string {
+  global $configModel, $userOptionModel;
+
+  $language = $userOptionModel->read($username, 'language');
+  if (!$language || $language === 'default') {
+    $language = $configModel->read('defaultLanguage');
+  }
+  return (string) $language;
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * The names of a user, for the greeting.
+ *
+ * @param string $username The username
+ *
+ * @return array{username: string, firstname?: string, lastname?: string}
+ */
+function mailRecipient(string $username): array {
+  global $userModel;
+
+  // A copy, because findByName() would change the user the caller works with
+  $user = $userModel instanceof \App\Models\UserModel ? clone $userModel : null;
+  if ($user === null || !$user->findByName($username)) {
+    return ['username' => $username];
+  }
+  return ['username' => $username, 'firstname' => (string) $user->firstname, 'lastname' => (string) $user->lastname];
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Renders an email of the mail catalog in the recipient's language and sends it.
+ *
+ * @param string                                                         $template     Name of the email, see MailCatalog::EMAILS
+ * @param string                                                         $email        Address of the recipient
+ * @param array{username: string, firstname?: string, lastname?: string} $recipient    The recipient
+ * @param array<string, string|int|float|null>                           $values       Plain text values
+ * @param array<string, string>                                          $markup       Values that are ready HTML
+ * @param string                                                         $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if the email was sent successfully, false otherwise
+ *
+ * @throws \App\Exceptions\TemplateException If the email cannot be rendered
+ */
+function sendTemplateMail(string $template, string $email, array $recipient, array $values, array $markup = [], string &$errorMessage = ''): bool {
+  $mail = \App\Services\MailCatalog::render(mailRenderer(), $template, mailLanguage($recipient['username']), $recipient, $values, $markup);
+  return sendEmail($email, $mail['subject'], $mail['html'], '', $errorMessage, $mail['text'], $mail['images']);
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sends an email about an account to one person.
+ *
+ * @param string                                                                $template     Name of the email, see MailCatalog::EMAILS
+ * @param string                                                                $email        Address of the recipient
+ * @param string|array{username: string, firstname?: string, lastname?: string} $recipient    The recipient, or a username to look the names up
+ * @param array<string, string|int|float|null>                                  $values       Plain text values
+ * @param string                                                                $logType      Log type of a failure
+ * @param string                                                                $logText      Log text of a failure
+ * @param string                                                                $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if the email was sent successfully, false otherwise
+ */
+function sendAccountMail(string $template, string $email, string|array $recipient, array $values, string $logType, string $logText, string &$errorMessage = ''): bool {
+  global $logModel;
+
   if (!validEmail($email)) {
     return false;
   }
 
   try {
-    $language = $configModel->read('defaultLanguage');
-    $userLang = $userOptionModel->read($username, 'language');
-    if ($userLang && $userLang !== 'default') {
-      $language = $userLang;
+    if (is_string($recipient)) {
+      $recipient = mailRecipient($recipient);
     }
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Load localized subject
-    //
-    $localizedLANG = $LANG;
-    $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-    if (file_exists($langFile)) {
-      $loadedLang    = (function () use ($langFile) {
-        $LANG = [];
-        include_once $langFile;
-        return $LANG;
-      })();
-      $localizedLANG = array_merge($localizedLANG, $loadedLang);
-    }
-    $subjectKey = 'email_subject_user_account_created';
-    $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-    $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-    //
-    // Load all templates at once to reduce file operations
-    //
-    $templates = [
-      'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-      'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-      'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_account_created.html',
-      'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-      'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-    ];
-
-    //
-    // Load and validate all templates exist
-    //
-    foreach ($templates as $key => $path) {
-      if (!file_exists($path)) {
-        $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-        if (file_exists($fallbackPath))
-          $path = $fallbackPath;
-        else
-          throw new \App\Exceptions\TemplateException("Missing template file: $path");
-      }
-      $templates[$key] = file_get_contents($path);
-    }
-
-    //
-    // Build message with all replacements
-    //
-    $message      = $templates['message'];
-    $replacements = [
-      '%intro%'    => $templates['intro'],
-      '%body%'     => $templates['body'],
-      '%outro%'    => $templates['outro'],
-      '%footer%'   => $templates['footer'],
-      '%subject%'  => $subject,
-      '%app_name%' => $appTitle,
-      '%app_url%'  => WEBSITE_URL,
-      '%site_url%' => WEBSITE_URL,
-      '%username%' => $username,
-      '%password%' => $password
-    ];
-
-    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-    return sendEmail($email, $subject, $message, '', $errorMessage);
+    return sendTemplateMail($template, $email, $recipient, $values, [], $errorMessage);
   } catch (Exception $e) {
     if (isset($logModel)) {
-      $logModel->logEvent("logRegistration", "System", "Failed to send account creation email: ", $e->getMessage());
+      $logModel->logEvent($logType, "System", $logText, $e->getMessage());
     }
     $errorMessage = "General: " . $e->getMessage();
     return false;
   }
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sends a notification to a list of users, each in their own language and
+ * addressed by name.
+ *
+ * @param array<int, array<string, mixed>>     $profiles     User records of the recipients
+ * @param string                               $template     Name of the email, see MailCatalog::EMAILS
+ * @param array<string, string|int|float|null> $values       Plain text values
+ * @param string                               $logType      Log type of a failure
+ * @param string                               $subject      What the notification is about, for the log
+ * @param string                               $errorMessage Error message (optional, passed by reference)
+ * @param (callable(string): array<string, string>)|null $markup Gives the markup values for a language
+ *
+ * @return bool True if all emails were sent successfully, false if any failed
+ */
+function sendNotificationMails(array $profiles, string $template, array $values, string $logType, string $subject, string &$errorMessage = '', ?callable $markup = null): bool {
+  global $logModel;
+
+  $allSuccessful = true;
+  foreach ($profiles as $profile) {
+    $recipient   = ['username' => (string) $profile['username'], 'firstname' => (string) $profile['firstname'], 'lastname' => (string) $profile['lastname']];
+    $readyMarkup = $markup === null ? [] : $markup(mailLanguage($recipient['username']));
+    if (!sendTemplateMail($template, (string) $profile['email'], $recipient, $values, $readyMarkup, $errorMessage)) {
+      $allSuccessful = false;
+      if (isset($logModel)) {
+        $logModel->logEvent($logType, "System", "Failed to send $subject notification to {$profile['email']}: ", "Email send failed");
+      }
+    }
+  }
+  return $allSuccessful;
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * The users of a list that have a valid email address. Subscribers without one
+ * get no notification (sendEmail() would send it to the sender address).
+ *
+ * @param array<int, array<string, mixed>> $profiles User records
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function withEmailAddress(array $profiles): array {
+  return array_values(array_filter($profiles, static fn(array $profile): bool => validEmail((string) $profile['email'])));
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sends a notification to all users that subscribed to a kind of event.
+ *
+ * @param string                               $option       User option of the subscription
+ * @param string                               $template     Name of the email, see MailCatalog::EMAILS
+ * @param array<string, string|int|float|null> $values       Plain text values
+ * @param string                               $logType      Log type of a failure
+ * @param string                               $subject      What the notification is about, for the log
+ * @param string                               $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if all emails were sent successfully, false if any failed
+ */
+function sendSubscriberNotifications(string $option, string $template, array $values, string $logType, string $subject, string &$errorMessage = ''): bool {
+  global $userModel, $userOptionModel, $logModel;
+
+  try {
+    $subscribers = [];
+    foreach ($userModel->getAll('lastname', 'firstname', 'ASC', false, true) as $profile) {
+      if ($userOptionModel->read($profile['username'], $option)) {
+        $subscribers[] = $profile;
+      }
+    }
+    return sendNotificationMails(withEmailAddress($subscribers), $template, $values, $logType, $subject, $errorMessage);
+  } catch (Exception $e) {
+    if (isset($logModel)) {
+      $logModel->logEvent($logType, "System", "Failed to send $subject notifications: ", $e->getMessage());
+    }
+    $errorMessage = "General: " . $e->getMessage();
+    return false;
+  }
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * If a user was added we send him an email with a link to set his password.
+ *
+ * @param string $token        Token of the "set password" link
+ * @param string $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if email was sent successfully, false otherwise
+ */
+function sendAccountCreatedMail(string $email, string $username, string $token, string &$errorMessage = ''): bool {
+  return sendAccountMail('user_account_created', $email, $username, ['username' => $username, 'token' => $token], 'logRegistration', 'Failed to send account creation email: ', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * If a user has registered and admin approval is needed, we send a mail to admin.
  *
- * @param string $lastname The user's lastname
- * @param string $firstname The user's firstname
+ * @param string $email        Address of the administrator
+ * @param string $username     The user who registered
+ * @param string $lastname     The user's lastname
+ * @param string $firstname    The user's firstname
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if email was sent successfully, false otherwise
  */
 function sendAccountNeedsApprovalMail(string $email, string $username, string $lastname, string $firstname, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $logModel, $userOptionModel;
-
-  //
-  // Input validation
-  //
-  if (!validEmail($email)) {
-    return false;
-  }
-
-  try {
-    $language = $configModel->read('defaultLanguage');
-    $appTitle = $configModel->read('appTitle');
-
-    $userLang = $userOptionModel->read($username, 'language');
-    if ($userLang && $userLang !== 'default') {
-      $language = $userLang;
-    }
-
-    //
-    // Load localized subject
-    //
-    $localizedLANG = $LANG;
-    $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-    if (file_exists($langFile)) {
-      $loadedLang    = (function () use ($langFile) {
-        $LANG = [];
-        include_once $langFile;
-        return $LANG;
-      })();
-      $localizedLANG = array_merge($localizedLANG, $loadedLang);
-    }
-    $subjectKey = 'email_subject_user_account_needs_approval';
-    $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-    $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-    //
-    // Load all templates at once to reduce file operations
-    //
-    $templates = [
-      'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-      'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-      'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_account_needs_approval.html',
-      'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-      'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-    ];
-
-    //
-    // Load and validate all templates exist
-    //
-    foreach ($templates as $key => $path) {
-      if (!file_exists($path)) {
-        $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-        if (file_exists($fallbackPath))
-          $path = $fallbackPath;
-        else
-          throw new \App\Exceptions\TemplateException("Missing template file: $path");
-      }
-      $templates[$key] = file_get_contents($path);
-    }
-
-    //
-    // Build message with all replacements
-    //
-    $message      = $templates['message'];
-    $replacements = [
-      '%intro%'     => $templates['intro'],
-      '%body%'      => $templates['body'],
-      '%outro%'     => $templates['outro'],
-      '%footer%'    => $templates['footer'],
-      '%subject%'   => $subject,
-      '%app_name%'  => $appTitle,
-      '%app_url%'   => WEBSITE_URL,
-      '%site_url%'  => WEBSITE_URL,
-      '%username%'  => $username,
-      '%lastname%'  => $lastname,
-      '%firstname%' => $firstname
-    ];
-
-    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-    return sendEmail($email, $subject, $message, '', $errorMessage);
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logRegistration", "System", "Failed to send account approval request email: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  $values = ['username' => $username, 'firstname' => $firstname, 'lastname' => $lastname];
+  return sendAccountMail('user_account_needs_approval', $email, 'admin', $values, 'logRegistration', 'Failed to send account approval request email: ', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * If a user has registered we send him a mail with the verification link.
  *
- * @param string $firstname The user's firstname
- * @param string $verifycode The verification code for the user
+ * @param string $firstname    The user's firstname
+ * @param string $verifycode   The verification code for the user
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if email was sent successfully, false otherwise
  */
 function sendAccountRegisteredMail(string $email, string $username, string $lastname, string $firstname, string $verifycode, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $logModel, $userOptionModel;
-
-  //
-  // Input validation
-  //
-  if (!validEmail($email)) {
-    return false;
-  }
-
-  try {
-    $language = $configModel->read('defaultLanguage');
-    $appTitle = $configModel->read('appTitle');
-
-    $userLang = $userOptionModel->read($username, 'language');
-    if ($userLang && $userLang !== 'default') {
-      $language = $userLang;
-    }
-
-    //
-    // Load localized subject
-    //
-    $localizedLANG = $LANG;
-    $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-    if (file_exists($langFile)) {
-      $loadedLang    = (function () use ($langFile) {
-        $LANG = [];
-        include_once $langFile;
-        return $LANG;
-      })();
-      $localizedLANG = array_merge($localizedLANG, $loadedLang);
-    }
-    $subjectKey = 'email_subject_user_account_registered';
-    $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-    $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-    //
-    // Load all templates at once to reduce file operations
-    //
-    $templates = [
-      'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-      'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-      'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_account_registered.html',
-      'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-      'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-    ];
-
-    //
-    // Load and validate all templates exist
-    //
-    foreach ($templates as $key => $path) {
-      if (!file_exists($path)) {
-        $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-        if (file_exists($fallbackPath))
-          $path = $fallbackPath;
-        else
-          throw new \App\Exceptions\TemplateException("Missing template file: $path");
-      }
-      $templates[$key] = file_get_contents($path);
-    }
-
-    //
-    // Build message with all replacements
-    //
-    $message      = $templates['message'];
-    $replacements = [
-      '%intro%'      => $templates['intro'],
-      '%body%'       => $templates['body'],
-      '%outro%'      => $templates['outro'],
-      '%footer%'     => $templates['footer'],
-      '%subject%'    => $subject,
-      '%app_name%'   => $appTitle,
-      '%app_url%'    => WEBSITE_URL,
-      '%site_url%'   => WEBSITE_URL,
-      '%verifycode%' => $verifycode,
-      '%username%'   => $username,
-      '%lastname%'   => $lastname,
-      '%firstname%'  => $firstname
-    ];
-
-    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-    return sendEmail($email, $subject, $message, '', $errorMessage);
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logRegistration", "System", "Failed to send account registration email: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  $recipient = ['username' => $username, 'firstname' => $firstname, 'lastname' => $lastname];
+  return sendAccountMail('user_account_registered', $email, $recipient, $recipient + ['verifycode' => $verifycode], 'logRegistration', 'Failed to send account registration email: ', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
@@ -321,972 +259,176 @@ function sendAccountRegisteredMail(string $email, string $username, string $last
  * If a user has tried to verify his account with an incorrect verify code
  * we send a mail to admin about it.
  *
- * @param string $vcode The verification code for the user
+ * @param string $email          Address of the administrator
+ * @param string $username       The user who tried to verify
+ * @param string $vcode          The verification code for the user
  * @param string $vcodeSubmitted The verification submitted by the user
- * @param string $errorMessage Error message (optional, passed by reference)
+ * @param string $errorMessage   Error message (optional, passed by reference)
  *
  * @return bool True if email was sent successfully, false otherwise
  */
 function sendAccountVerificationMismatchMail(string $email, string $username, string $vcode, string $vcodeSubmitted, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $logModel, $userOptionModel;
-
-  //
-  // Input validation
-  //
-  if (!validEmail($email)) {
-    return false;
-  }
-
-  try {
-    $language = $configModel->read('defaultLanguage');
-    $appTitle = $configModel->read('appTitle');
-
-    $userLang = $userOptionModel->read($username, 'language');
-    if ($userLang && $userLang !== 'default') {
-      $language = $userLang;
-    }
-
-    //
-    // Load localized subject
-    //
-    $localizedLANG = $LANG;
-    $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-    if (file_exists($langFile)) {
-      $loadedLang    = (function () use ($langFile) {
-        $LANG = [];
-        include_once $langFile;
-        return $LANG;
-      })();
-      $localizedLANG = array_merge($localizedLANG, $loadedLang);
-    }
-    $subjectKey = 'email_subject_user_account_mismatch';
-    $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-    $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-    //
-    // Load all templates at once to reduce file operations
-    //
-    $templates = [
-      'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-      'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-      'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_account_verify_mismatch.html',
-      'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-      'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-    ];
-
-    //
-    // Load and validate all templates exist
-    //
-    foreach ($templates as $key => $path) {
-      if (!file_exists($path)) {
-        $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-        if (file_exists($fallbackPath))
-          $path = $fallbackPath;
-        else
-          throw new \App\Exceptions\TemplateException("Missing template file: $path");
-      }
-      $templates[$key] = file_get_contents($path);
-    }
-
-    //
-    // Build message with all replacements
-    //
-    $message      = $templates['message'];
-    $replacements = [
-      '%intro%'           => $templates['intro'],
-      '%body%'            => $templates['body'],
-      '%outro%'           => $templates['outro'],
-      '%footer%'          => $templates['footer'],
-      '%subject%'         => $subject,
-      '%app_name%'        => $appTitle,
-      '%app_url%'         => WEBSITE_URL,
-      '%site_url%'        => WEBSITE_URL,
-      '%username%'        => $username,
-      '%vcode%'           => $vcode,
-      '%vcode_submitted%' => $vcodeSubmitted
-    ];
-
-    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-    return sendEmail($email, $subject, $message, '', $errorMessage);
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logRegistration", "System", "Failed to send verification mismatch email: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
-}
-
-//-----------------------------------------------------------------------------
-/**
- * Sends an email to all users that subscribed to a group change event.
- *
- * @param string $event The event type: added, changed, deleted
- * @param string $groupname The groupname
- * @param string $groupdesc The group description
- *
- * @return bool True if all emails were sent successfully, false if any failed
- */
-/**
- * Sends an email to all users that subscribed to a group change event.
- *
- * @param string $event The event type: added, changed, deleted
- * @param string $groupname The group name
- * @param string $groupdesc The group description
- * @param string $errorMessage Error message (optional, passed by reference)
- *
- * @return bool True if all emails were sent successfully, false if any failed
- */
-function sendGroupEventNotifications(string $event, string $groupname, string $groupdesc = '', string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['changed', 'created', 'deleted'];
-
-  if (!in_array($event, $events)) {
-    return false;
-  }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyGroupEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_group_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_group_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'     => $templates['intro'],
-        '%body%'      => $templates['body'],
-        '%outro%'     => $templates['outro'],
-        '%footer%'    => $templates['footer'],
-        '%subject%'   => $subject,
-        '%app_name%'  => $appTitle,
-        '%app_url%'   => WEBSITE_URL,
-        '%site_url%'  => WEBSITE_URL,
-        '%groupname%' => $groupname,
-        '%groupdesc%' => $groupdesc
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logGroup", "System", "Failed to send group event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  $values = ['username' => $username, 'vcode' => $vcode, 'vcode_submitted' => $vcodeSubmitted];
+  return sendAccountMail('user_account_verify_mismatch', $email, 'admin', $values, 'logRegistration', 'Failed to send verification mismatch email: ', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends a password reset token mail.
  *
- * @param string $token The password reset token
+ * @param string $token        The password reset token
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if email was sent successfully, false otherwise
  */
 function sendPasswordResetMail(string $email, string $username, string $lastname, string $firstname, string $token, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $logModel, $userOptionModel;
+  $recipient = ['username' => $username, 'firstname' => $firstname, 'lastname' => $lastname];
+  return sendAccountMail('user_pwdreq', $email, $recipient, $recipient + ['token' => $token], 'logUser', 'Failed to send password reset email: ', $errorMessage);
+}
 
-  //
-  // Input validation
-  //
-  if (!validEmail($email)) {
+//-----------------------------------------------------------------------------
+/**
+ * Sends an email to all users that subscribed to a group change event.
+ *
+ * @param string $event        The event type: created, changed, deleted
+ * @param string $groupname    The group name
+ * @param string $groupdesc    The group description
+ * @param string $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if all emails were sent successfully, false if any failed
+ */
+function sendGroupEventNotifications(string $event, string $groupname, string $groupdesc = '', string &$errorMessage = ''): bool {
+  if (!in_array($event, ['changed', 'created', 'deleted'])) {
     return false;
   }
-
-  try {
-    $language = $configModel->read('defaultLanguage');
-    $appTitle = $configModel->read('appTitle');
-
-    $userLang = $userOptionModel->read($username, 'language');
-    if ($userLang && $userLang !== 'default') {
-      $language = $userLang;
-    }
-
-    //
-    // Load localized subject
-    //
-    $localizedLANG = $LANG;
-    $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-    if (file_exists($langFile)) {
-      $loadedLang    = (function () use ($langFile) {
-        $LANG = [];
-        include_once $langFile;
-        return $LANG;
-      })();
-      $localizedLANG = array_merge($localizedLANG, $loadedLang);
-    }
-    $subjectKey = 'email_subject_password_reset';
-    $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-    $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-    //
-    // Load all templates at once to reduce file operations
-    //
-    $templates = [
-      'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-      'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-      'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_pwdreq.html',
-      'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-      'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-    ];
-
-    //
-    // Load and validate all templates exist
-    //
-    foreach ($templates as $key => $path) {
-      if (!file_exists($path)) {
-        $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-        if (file_exists($fallbackPath))
-          $path = $fallbackPath;
-        else
-          throw new \App\Exceptions\TemplateException("Missing template file: $path");
-      }
-      $templates[$key] = file_get_contents($path);
-    }
-
-    //
-    // Build message with all replacements
-    //
-    $message      = $templates['message'];
-    $replacements = [
-      '%intro%'     => $templates['intro'],
-      '%body%'      => $templates['body'],
-      '%outro%'     => $templates['outro'],
-      '%footer%'    => $templates['footer'],
-      '%subject%'   => $subject,
-      '%app_name%'  => $appTitle,
-      '%app_url%'   => WEBSITE_URL,
-      '%site_url%'  => WEBSITE_URL,
-      '%token%'     => $token,
-      '%username%'  => $username,
-      '%lastname%'  => $lastname,
-      '%firstname%' => $firstname
-    ];
-
-    $message = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-    return sendEmail($email, $subject, $message, '', $errorMessage);
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logUser", "System", "Failed to send password reset email: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  return sendSubscriberNotifications('notifyGroupEvents', 'group_' . $event, ['groupname' => $groupname, 'groupdesc' => $groupdesc], 'logGroup', 'group event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to a role change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $rolename The role name
- * @param string $roledesc The role description
+ * @param string $event        The event type: created, changed, deleted
+ * @param string $rolename     The role name
+ * @param string $roledesc     The role description
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendRoleEventNotifications(string $event, string $rolename, string $roledesc = '', string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['changed', 'created', 'deleted'];
-
-  if (!in_array($event, $events)) {
+  if (!in_array($event, ['changed', 'created', 'deleted'])) {
     return false;
   }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyRoleEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_role_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_role_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'    => $templates['intro'],
-        '%body%'     => $templates['body'],
-        '%outro%'    => $templates['outro'],
-        '%footer%'   => $templates['footer'],
-        '%subject%'  => $subject,
-        '%app_name%' => $appTitle,
-        '%app_url%'  => WEBSITE_URL,
-        '%site_url%' => WEBSITE_URL,
-        '%rolename%' => $rolename,
-        '%roledesc%' => $roledesc
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logRole", "System", "Failed to send role event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logRole", "System", "Failed to send role event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  return sendSubscriberNotifications('notifyRoleEvents', 'role_' . $event, ['rolename' => $rolename, 'roledesc' => $roledesc], 'logRole', 'role event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to a user change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $username The username
- * @param string $firstname The firstname
- * @param string $lastname The lastname
+ * @param string $event        The event type: created, changed, deleted
+ * @param string $username     The username
+ * @param string $firstname    The firstname
+ * @param string $lastname     The lastname
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendUserEventNotifications(string $event, string $username, string $firstname, string $lastname, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['created', 'changed', 'deleted'];
-
-  if (!in_array($event, $events)) {
+  if (!in_array($event, ['changed', 'created', 'deleted'])) {
     return false;
   }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyUserEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_user_account_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_user_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'     => $templates['intro'],
-        '%body%'      => $templates['body'],
-        '%outro%'     => $templates['outro'],
-        '%footer%'    => $templates['footer'],
-        '%subject%'   => $subject,
-        '%app_name%'  => $appTitle,
-        '%app_url%'   => WEBSITE_URL,
-        '%site_url%'  => WEBSITE_URL,
-        '%username%'  => $username,
-        '%firstname%' => $firstname,
-        '%lastname%'  => $lastname
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logUser", "System", "Failed to send user event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logUser", "System", "Failed to send user event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  $values = ['username' => $username, 'firstname' => $firstname, 'lastname' => $lastname];
+  return sendSubscriberNotifications('notifyUserEvents', 'user_' . $event, $values, 'logUser', 'user event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to an absence change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $absname The absence name
+ * @param string $event        The event type: created, changed, deleted
+ * @param string $absname      The absence name
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendAbsenceEventNotifications(string $event, string $absname, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['changed', 'created', 'deleted'];
-
-  if (!in_array($event, $events)) {
+  if (!in_array($event, ['changed', 'created', 'deleted'])) {
     return false;
   }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyAbsenceEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_absence_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_absence_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'    => $templates['intro'],
-        '%body%'     => $templates['body'],
-        '%outro%'    => $templates['outro'],
-        '%footer%'   => $templates['footer'],
-        '%subject%'  => $subject,
-        '%app_name%' => $appTitle,
-        '%app_url%'  => WEBSITE_URL,
-        '%site_url%' => WEBSITE_URL,
-        '%absname%'  => $absname
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logAbsence", "System", "Failed to send absence event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logAbsence", "System", "Failed to send absence event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  return sendSubscriberNotifications('notifyAbsenceEvents', 'absence_' . $event, ['absname' => $absname], 'logAbsence', 'absence event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to a holiday change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $holname The holiday name
- * @param string $holdesc The holiday description
+ * @param string $event        The event type: created, changed, deleted
+ * @param string $holname      The holiday name
+ * @param string $holdesc      The holiday description
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendHolidayEventNotifications(string $event, string $holname, string $holdesc = '', string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['changed', 'created', 'deleted'];
-
-  if (!in_array($event, $events)) {
+  if (!in_array($event, ['changed', 'created', 'deleted'])) {
     return false;
   }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyHolidayEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_holiday_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_holiday_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'    => $templates['intro'],
-        '%body%'     => $templates['body'],
-        '%outro%'    => $templates['outro'],
-        '%footer%'   => $templates['footer'],
-        '%subject%'  => $subject,
-        '%app_name%' => $appTitle,
-        '%app_url%'  => WEBSITE_URL,
-        '%site_url%' => WEBSITE_URL,
-        '%holname%'  => $holname,
-        '%holdesc%'  => $holdesc
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logHoliday", "System", "Failed to send holiday event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logHoliday", "System", "Failed to send holiday event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  return sendSubscriberNotifications('notifyHolidayEvents', 'holiday_' . $event, ['holname' => $holname, 'holdesc' => $holdesc], 'logHoliday', 'holiday event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to a month change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $year The year
- * @param string $month The month
- * @param string $region The region
+ * @param string $event        The event type: changed
+ * @param string $year         The year
+ * @param string $month        The month
+ * @param string $region       The region
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendMonthEventNotifications(string $event, string $year, string $month, string $region, string &$errorMessage = ''): bool {
-  global $configModel, $LANG, $userModel, $userOptionModel, $logModel;
-
-  $events = ['created', 'changed', 'deleted'];
-
-  if (!in_array($event, $events)) {
+  if ($event !== 'changed') {
     return false;
   }
-
-  try {
-    $appTitle = $configModel->read('appTitle');
-
-    //
-    // Get all users and group them by language
-    //
-    $users           = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    $usersByLanguage = [];
-    foreach ($users as $profile) {
-      if ($userOptionModel->read($profile['username'], 'notifyMonthEvents')) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default') {
-          $lang = $configModel->read('defaultLanguage');
-        }
-        $usersByLanguage[$lang][] = $profile;
-      }
-    }
-
-    $allSuccessful = true;
-    foreach ($usersByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_month_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
-
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_month_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'    => $templates['intro'],
-        '%body%'     => $templates['body'],
-        '%outro%'    => $templates['outro'],
-        '%footer%'   => $templates['footer'],
-        '%subject%'  => $subject,
-        '%app_name%' => $appTitle,
-        '%app_url%'  => WEBSITE_URL,
-        '%site_url%' => WEBSITE_URL,
-        '%year%'     => $year,
-        '%month%'    => $month,
-        '%region%'   => $region
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logMonth", "System", "Failed to send month event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logMonth", "System", "Failed to send month event notifications: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
+  return sendSubscriberNotifications('notifyMonthEvents', 'month_changed', ['year' => $year, 'month' => $month, 'region' => $region], 'logMonth', 'month event', $errorMessage);
 }
 
 //-----------------------------------------------------------------------------
 /**
  * Sends an email to all users that subscribed to a user calendar change event.
  *
- * @param string $event The event type: added, changed, deleted
- * @param string $username The username
- * @param string $year Numeric representation of the year
- * @param string $month Numeric representation of the month
+ * @param string $event        The event type: changed
+ * @param string $username     The username
+ * @param string $year         Numeric representation of the year
+ * @param string $month        Numeric representation of the month
  * @param string $errorMessage Error message (optional, passed by reference)
  *
  * @return bool True if all emails were sent successfully, false if any failed
  */
 function sendUserCalEventNotifications(string $event, string $username, string $year, string $month, string &$errorMessage = ''): bool {
-  global $absenceModel, $absenceDayModel, $configModel, $LANG, $userModel, $userGroupModel, $userOptionModel, $logModel;
+  global $absenceModel, $absenceDayModel, $userModel, $userGroupModel, $userOptionModel, $logModel;
 
-  $events = ['changed'];
-
-  if (!in_array($event, $events)) {
+  if ($event !== 'changed') {
     return false;
   }
 
   try {
-    $appTitle = $configModel->read('appTitle');
-
     //
     // Get all groups for the user whose calendar was changed.
     //
-    $ugroups  = $userGroupModel->getAllforUser($username);
-    $allUsers = $userModel->getAll('lastname', 'firstname', 'ASC', false, true);
+    $ugroups = $userGroupModel->getAllforUser($username);
 
     //
     // Determine who needs to be notified
     //
-    $recipientsByLanguage = [];
-    foreach ($allUsers as $profile) {
-      $sendmail = false;
-
+    $recipients = [];
+    foreach ($userModel->getAll('lastname', 'firstname', 'ASC', false, true) as $profile) {
       // Check whether this user wants to get userCalEvents notifications for himself only
       if ($profile['username'] === $username && $userOptionModel->read($username, 'notifyUserCalEventsOwn')) {
-        $sendmail = true;
+        $recipients[] = $profile;
       }
       // Check whether this user wants to get userCalEvents notifications for groups
       elseif (
@@ -1297,111 +439,35 @@ function sendUserCalEventNotifications(string $event, string $username, string $
         $ngroups = explode(',', $notifyUserCalGroups);
         foreach ($ugroups as $ugroup) {
           if (in_array($ugroup['groupid'], $ngroups)) {
-            $sendmail = true;
+            $recipients[] = $profile;
             break;
           }
         }
       }
+    }
+    $recipients = withEmailAddress($recipients);
+    if ($recipients === []) {
+      return true;
+    }
 
-      if ($sendmail) {
-        $lang = $userOptionModel->read($profile['username'], 'language');
-        if (!$lang || $lang === 'default')
-          $lang = $configModel->read('defaultLanguage');
-        $recipientsByLanguage[$lang][] = $profile;
+    //
+    // The days of the month that have an absence
+    //
+    $days = [];
+    foreach ($absenceDayModel->getMonthMap($username, $year, $month) as $day => $absenceId) {
+      $name = $absenceId ? $absenceModel->getName($absenceId) : '';
+      if ($name !== '') {
+        $days[sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $day)] = $name;
       }
     }
 
-    $allSuccessful = true;
-    foreach ($recipientsByLanguage as $language => $recipients) {
-      //
-      // Load localized subject
-      //
-      $localizedLANG = $LANG;
-      $langFile      = WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php';
-      if (file_exists($langFile)) {
-        $loadedLang    = (function () use ($langFile) {
-          $LANG = [];
-          include_once $langFile;
-          return $LANG;
-        })();
-        $localizedLANG = array_merge($localizedLANG, $loadedLang);
-      }
-      $subjectKey = 'email_subject_usercal_' . $event;
-      $subject    = isset($localizedLANG[$subjectKey]) ? $localizedLANG[$subjectKey] : $subjectKey;
-      $subject    = str_replace('%app_name%', $appTitle, $subject);
+    $values = ['fullname' => $userModel->getFullname($username), 'username' => $username, 'month' => sprintf('%04d-%02d', (int) $year, (int) $month)];
+    $markup = static function (string $language) use ($days): array {
+      $texts = mailRenderer()->texts($language);
+      return ['calendar' => mailRenderer()->dayTable($days, (string) $texts['email_usercal_no_absences'])];
+    };
 
-      //
-      // Load templates for this language
-      //
-      $templates = [
-        'message' => WEBSITE_ROOT . '/resources/templates/email_html.html',
-        'intro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html',
-        'body'    => WEBSITE_ROOT . '/resources/templates/' . $language . '/body_usercal_' . $event . '.html',
-        'outro'   => WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html',
-        'footer'  => WEBSITE_ROOT . '/resources/templates/' . $language . '/footer.html'
-      ];
-
-      foreach ($templates as $key => $path) {
-        if (!file_exists($path)) {
-          $fallbackPath = str_replace('/' . $language . '/', '/english/', $path);
-          if (file_exists($fallbackPath))
-            $path = $fallbackPath;
-          else
-            throw new \App\Exceptions\TemplateException("Missing template file: $path");
-        }
-        $templates[$key] = file_get_contents($path);
-      }
-
-      //
-      // Build html calendar table for email
-      //
-      $monthInfo = dateInfo($year, $month, '1');
-      $lastday   = $monthInfo['daysInMonth'];
-      $monthMap  = $absenceDayModel->getMonthMap($username, $year, $month);
-      $calendar = '<table style="border-collapse:collapse;"><tr style="background-color:#f0f0f0;">';
-      for ($i = 1; $i <= $lastday; $i++) {
-        $calendar .= '<th style="border:1px solid #bababa;padding:4px;text-align:center;">' . $i . '</th>';
-      }
-      $calendar .= '</tr><tr>';
-      for ($i = 1; $i <= $lastday; $i++) {
-        $calendar .= '<td style="border:1px solid #bababa;padding:4px;text-align:center;">' . $absenceModel->getName($monthMap[$i]) . '</td>';
-      }
-      $calendar .= '</tr></table>';
-
-      //
-      // Build message
-      //
-      $message      = $templates['message'];
-      $replacements = [
-        '%intro%'    => $templates['intro'],
-        '%body%'     => $templates['body'],
-        '%outro%'    => $templates['outro'],
-        '%footer%'   => $templates['footer'],
-        '%subject%'  => $subject,
-        '%app_name%' => $appTitle,
-        '%app_url%'  => WEBSITE_URL,
-        '%site_url%' => WEBSITE_URL,
-        '%fullname%' => $userModel->getFullname($username),
-        '%username%' => $username,
-        '%month%'    => $year . "-" . $month,
-        '%calendar%' => $calendar
-      ];
-      $message      = str_replace(array_keys($replacements), array_map(\strval(...), array_values($replacements)), (string) $message);
-
-      //
-      // Send to all users for this language
-      //
-      foreach ($recipients as $profile) {
-        if (!sendEmail($profile['email'], $subject, $message, '', $errorMessage)) {
-          $allSuccessful = false;
-          if (isset($logModel)) {
-            $logModel->logEvent("logUser", "System", "Failed to send user calendar event notification to {$profile['email']}: ", "Email send failed");
-          }
-        }
-      }
-    }
-
-    return $allSuccessful;
+    return sendNotificationMails($recipients, 'usercal_changed', $values, 'logUser', 'user calendar event', $errorMessage, $markup);
   } catch (Exception $e) {
     if (isset($logModel)) {
       $logModel->logEvent("logUser", "System", "Failed to send user calendar event notifications: ", $e->getMessage());
@@ -1413,54 +479,114 @@ function sendUserCalEventNotifications(string $event, string $username, string $
 
 //-----------------------------------------------------------------------------
 /**
+ * Asks one manager to approve the absences a user has requested.
+ *
+ * @param array<string, mixed> $manager      User record of the manager
+ * @param string               $username     The user who requested the absences
+ * @param string               $fullname     That user's full name
+ * @param string[]             $absences     The requested days, plain text
+ * @param string               $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if email was sent successfully, false otherwise
+ */
+function sendAbsenceApprovalMail(array $manager, string $username, string $fullname, array $absences, string &$errorMessage = ''): bool {
+  global $logModel;
+
+  try {
+    $markup = static fn(string $language): array => ['absences' => mailRenderer()->bulletList($absences)];
+    return sendNotificationMails([$manager], 'absence_approval', ['fullname' => $fullname, 'username' => $username], 'logAbsence', 'absence approval', $errorMessage, $markup);
+  } catch (Exception $e) {
+    if (isset($logModel)) {
+      $logModel->logEvent("logAbsence", "System", "Failed to send absence approval email: ", $e->getMessage());
+    }
+    $errorMessage = "General: " . $e->getMessage();
+    return false;
+  }
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sends a message written by a user, in the layout of the application and in
+ * its default language.
+ *
+ * @param string $to           Address or comma separated list of addresses
+ * @param string $subject      Subject, plain text
+ * @param string $message      Message, plain text
+ * @param string $sender       Name of the user who wrote the message
+ * @param string $replyTo      Address of that user, for replies (optional)
+ * @param string $errorMessage Error message (optional, passed by reference)
+ *
+ * @return bool True if email was sent successfully, false otherwise
+ */
+function sendUserMessageMail(string $to, string $subject, string $message, string $sender, string $replyTo = '', string &$errorMessage = ''): bool {
+  global $configModel, $logModel;
+
+  try {
+    $mail = mailRenderer()->renderMessage((string) $configModel->read('defaultLanguage'), $subject, $message, $sender);
+    return sendEmail($to, $mail['subject'], $mail['html'], $replyTo, $errorMessage, $mail['text'], $mail['images'], $sender);
+  } catch (Exception $e) {
+    if (isset($logModel)) {
+      $logModel->logEvent("logMessage", "System", "log_email_error", "General: " . $e->getMessage());
+    }
+    $errorMessage = "General: " . $e->getMessage();
+    return false;
+  }
+}
+
+//-----------------------------------------------------------------------------
+/**
+ * Sets sender, reply address and recipients of an email. The sender is always
+ * the sender address of the application, because mail servers reject others.
+ *
+ * @param PHPMailer\PHPMailer\PHPMailer $mail        The email
+ * @param string                         $to          Address or comma separated list of addresses
+ * @param string                         $replyTo     Address for replies (optional, else the sender address)
+ * @param string                         $replyToName Name belonging to that address (optional)
+ *
+ * @return void
+ *
+ * @throws PHPMailer\PHPMailer\Exception If the sender address of the application is invalid
+ */
+function setMailAddresses(PHPMailer\PHPMailer\PHPMailer $mail, string $to, string $replyTo = '', string $replyToName = ''): void {
+  global $configModel;
+
+  $senderAddress = (string) $configModel->read('mailReply');
+  // The name may contain non-ASCII characters
+  $mail->CharSet = 'UTF-8';
+  $mail->setFrom($senderAddress, (string) $configModel->read('mailFrom'));
+
+  if (validEmail($replyTo) && PHPMailer\PHPMailer\PHPMailer::validateAddress($replyTo)) {
+    $mail->addReplyTo($replyTo, $replyToName);
+  }
+  else {
+    $mail->addReplyTo($senderAddress);
+  }
+
+  // "To" might contain an empty or invalid address if a user to be notified has
+  // not set up their email address. The sender address receives these.
+  foreach (explode(',', rtrim($to, ', ')) as $recipient) {
+    $mail->addAddress(validEmail($recipient) ? trim($recipient) : $senderAddress);
+  }
+}
+
+//-----------------------------------------------------------------------------
+/**
  * Sends an HTML eMail, either via SMTP or regular PHP mail.
  * Uses PHPMailer for SMTP functionality
  *
  * @param string $to eMail to address
  * @param string $subject eMail subject
  * @param string $body eMail body
- * @param string $from eMail from address (optional)
+ * @param string $replyTo Address for replies (optional, else the sender address)
  * @param string $errorMessage Error message (optional, passed by reference)
+ * @param string $altBody Plain text version of the body (optional)
+ * @param array<string, string> $images Images to embed in the body, content ID => file (optional)
+ * @param string $replyToName Name belonging to the reply address (optional)
  *
  * @return bool Email success
  */
-function sendEmail(string $to, string $subject, string $body, string $from = '', string &$errorMessage = ''): bool {
+function sendEmail(string $to, string $subject, string $body, string $replyTo = '', string &$errorMessage = '', string $altBody = '', array $images = [], string $replyToName = ''): bool {
   global $configModel, $logModel;
-  $debug         = false;
-  $from_mailonly = $configModel->read("mailReply");
-  $replyto       = "";
-
-  $from_regexp = preg_match('/<(.*?)>/', $from, $fetch);
-
-  //
-  // Set From and ReplyTo
-  //
-  if ((!strlen($from)) || ($from_regexp && ($fetch[1] == $configModel->read("mailReply")))) {
-    $from          = $replyto = mb_encode_mimeheader($configModel->read("mailFrom"), 'UTF-8') . " <" . $configModel->read("mailReply") . ">";
-    $from_mailonly = $configModel->read("mailReply");
-  }
-  elseif ($from_regexp) {
-    $from_mailonly = $fetch[1];
-    $replyto       = mb_encode_mimeheader($from, 'UTF-8');
-  }
-
-  //
-  // "To" has to be a valid email or comma separated list of valid emails.
-  // It might be empty if a user to be notified has not setup his email address
-  //
-  $to      = rtrim($to, ', '); // remove the last ", " if exists
-  $to      = rtrim($to, ',');  // remove the last "," if exists
-  $toArray = explode(",", $to);
-  $toValid = "";
-  foreach ($toArray as $toPiece) {
-    if (!validEmail($toPiece)) {
-      $toValid .= $configModel->read("mailReply") . ",";
-    }
-    else {
-      $toValid .= $toPiece . ",";
-    }
-  }
-  $toValid = rtrim($toValid, ','); // remove the last "," if exists (just in case)
 
   try {
     $mail = new PHPMailer\PHPMailer\PHPMailer(true);
@@ -1493,21 +619,21 @@ function sendEmail(string $to, string $subject, string $body, string $from = '',
       $mail->isMail();
     }
 
-    // Recipients
-    $mail->setFrom($from_mailonly, $configModel->read("mailFrom"));
-    $mail->addReplyTo($configModel->read("mailReply"));
-
-    // Add recipients
-    $toRecipients = explode(",", $toValid);
-    foreach ($toRecipients as $recipient) {
-      $mail->addAddress(trim($recipient));
-    }
+    setMailAddresses($mail, $to, $replyTo, $replyToName);
 
     // Content
     $mail->isHTML(true);
     $mail->Subject = $subject;
     $mail->Body    = $body;
-    $mail->CharSet = 'UTF-8';
+    if ($altBody !== '') {
+      $mail->AltBody = $altBody;
+    }
+    foreach ($images as $cid => $file) {
+      // A missing image must not keep the email from being sent
+      if (is_file($file)) {
+        $mail->addEmbeddedImage($file, $cid);
+      }
+    }
 
     // Explicitly safe-guard manual line-breaks if needed, though PHPMailer handles it.
     // $mail->Encoding = 'quoted-printable';

@@ -159,13 +159,40 @@ $LANG['cookie_message'] = 'Diese Applikation nutzt ein Session Cookie um den akt
 //
 // Email
 //
-$LANG['email_subject_absence_approval'] = '%app_name% Abwesenheitsbestätigung Erforderlich';
+$LANG['email_button_fallback'] = 'Falls die Schaltfläche nicht funktioniert, kopieren Sie diese Adresse in Ihren Browser:';
+$LANG['email_button_open_app'] = '%app_name% öffnen';
+$LANG['email_button_open_user'] = 'Benutzer öffnen';
+$LANG['email_button_set_password'] = 'Passwort festlegen';
+$LANG['email_button_verify_account'] = 'Konto verifizieren';
+$LANG['email_message_from'] = 'Nachricht von %sender%';
+$LANG['email_heading_absence_approval'] = 'Abwesenheitsbestätigung erforderlich';
+$LANG['email_heading_absence_changed'] = 'Abwesenheitstyp geändert';
+$LANG['email_heading_absence_created'] = 'Abwesenheitstyp angelegt';
+$LANG['email_heading_absence_deleted'] = 'Abwesenheitstyp gelöscht';
+$LANG['email_heading_group_changed'] = 'Gruppe geändert';
+$LANG['email_heading_group_created'] = 'Gruppe angelegt';
+$LANG['email_heading_group_deleted'] = 'Gruppe gelöscht';
+$LANG['email_heading_holiday_changed'] = 'Feiertag geändert';
+$LANG['email_heading_holiday_created'] = 'Feiertag angelegt';
+$LANG['email_heading_holiday_deleted'] = 'Feiertag gelöscht';
+$LANG['email_heading_month_changed'] = 'Monat geändert';
+$LANG['email_heading_role_changed'] = 'Rolle geändert';
+$LANG['email_heading_role_created'] = 'Rolle angelegt';
+$LANG['email_heading_role_deleted'] = 'Rolle gelöscht';
+$LANG['email_heading_user_account_created'] = 'Ihr neues Benutzerkonto';
+$LANG['email_heading_user_account_needs_approval'] = 'Konto muss aktiviert werden';
+$LANG['email_heading_user_account_registered'] = 'Verifizieren Sie Ihr Konto';
+$LANG['email_heading_user_account_verify_mismatch'] = 'Falscher Verifizierungscode';
+$LANG['email_heading_user_changed'] = 'Benutzerkonto geändert';
+$LANG['email_heading_user_created'] = 'Benutzerkonto angelegt';
+$LANG['email_heading_user_deleted'] = 'Benutzerkonto gelöscht';
+$LANG['email_heading_user_pwdreq'] = 'Passwort zurücksetzen';
+$LANG['email_heading_usercal_changed'] = 'Benutzerkalender geändert';
+$LANG['email_subject_absence_approval'] = '%app_name% Abwesenheitsbestätigung erforderlich';
 $LANG['email_subject_group_changed'] = '%app_name% Gruppe geändert';
 $LANG['email_subject_group_created'] = '%app_name% Gruppe angelegt';
 $LANG['email_subject_group_deleted'] = '%app_name% Gruppe gelöscht';
 $LANG['email_subject_month_changed'] = '%app_name% Monat geändert';
-$LANG['email_subject_month_created'] = '%app_name% Monat angelegt';
-$LANG['email_subject_month_deleted'] = '%app_name% Monat gelöscht';
 $LANG['email_subject_absence_changed'] = '%app_name% Abwesenheitstyp geändert';
 $LANG['email_subject_absence_created'] = '%app_name% Abwesenheitstyp angelegt';
 $LANG['email_subject_absence_deleted'] = '%app_name% Abwesenheitstyp gelöscht';
@@ -183,6 +210,7 @@ $LANG['email_subject_user_account_mismatch'] = '%app_name% Benutzerkonto Verifiz
 $LANG['email_subject_user_account_needs_approval'] = '%app_name% Benutzerkonto muss aktiviert werden';
 $LANG['email_subject_user_account_registered'] = '%app_name% Benutzerkonto registriert';
 $LANG['email_subject_usercal_changed'] = '%app_name% Benutzerkalender geändert';
+$LANG['email_usercal_no_absences'] = 'In diesem Monat gibt es keine Abwesenheiten.';
 
 //
 // Enter
@@ -198,7 +226,7 @@ $LANG['error_title'] = 'Applicationsfehler';
 // Footer
 //
 $LANG['footer_about'] = 'Über';
-$LANG['footer_dataprivacy'] = 'Datenschutz';
+$LANG['footer_dataprivacy'] = 'Datenschutzerklärung';
 $LANG['footer_help'] = 'Hilfe';
 $LANG['footer_home'] = 'Startseite';
 $LANG['footer_imprint'] = 'Impressum';
@@ -391,6 +419,8 @@ $LANG['mnu_admin_config'] = 'Systemeinstellungen';
 $LANG['mnu_admin_database'] = 'Datenbankverwaltung';
 $LANG['mnu_admin_declination'] = 'Ablehnungsregeln';
 $LANG['mnu_admin_env'] = 'Umgebung';
+$LANG['mnu_admin_group_calendar'] = 'Kalender';
+$LANG['mnu_admin_group_system'] = 'System';
 $LANG['mnu_admin_groups'] = 'Gruppen';
 $LANG['mnu_admin_holidays'] = 'Feiertage';
 $LANG['mnu_admin_patterns'] = 'Abwesenheitsmuster';
@@ -437,6 +467,9 @@ $LANG['mnu_view_year'] = 'Kalender (Jahr)';
 $LANG['mnu_width'] = 'Anzeige';
 $LANG['mnu_width_narrow'] = 'Normaler Modus';
 $LANG['mnu_width_wide'] = 'Breiter Modus';
+$LANG['sidebar_close'] = 'Menü schließen';
+$LANG['sidebar_narrow'] = 'Seitenleiste auf Symbole verkleinern oder erweitern';
+$LANG['sidebar_toggle'] = 'Seitenleiste ein- oder ausblenden';
 
 //
 // Modal
@@ -506,3 +539,11 @@ $LANG['status_ut_assistant'] = 'Assistent';
 $LANG['status_ut_director'] = 'Direktor';
 $LANG['status_ut_manager'] = 'Manager der Gruppe: ';
 $LANG['status_ut_user'] = 'Regulärer Nutzer';
+
+$LANG['mnu_color_scheme'] = 'Farbschema';
+
+$LANG['colorScheme_classic'] = 'Klassisch';
+$LANG['colorScheme_subtle'] = 'Dezent';
+$LANG['colorScheme_preview'] = 'Vorschau';
+$LANG['colorScheme_previewLink'] = 'Beispiellink';
+$LANG['colorScheme_previewActive'] = 'Aktiver Eintrag';

@@ -394,7 +394,8 @@ try {
   $db->exec('INSERT INTO ' . t('permissions') . ' (id, scheme, permission, role_id, allowed)
     SELECT o.id, o.scheme, o.permission, o.role, IF(o.allowed <> 0, 1, 0) FROM ' . b('permissions') . ' o ' . latest(b('permissions'), 'scheme, permission, role') . '
     JOIN ' . t('roles') . ' ro ON ro.id = o.role');
-  $db->exec('INSERT INTO ' . t('config') . ' (id, name, value) SELECT o.id, o.name, o.value FROM ' . b('config') . ' o ' . latest(b('config'), 'name'));
+  // The menu position setting (defaultMenu, removed in 6.2.0) is not carried over, here and in the user options below.
+  $db->exec('INSERT INTO ' . t('config') . ' (id, name, value) SELECT o.id, o.name, o.value FROM ' . b('config') . ' o ' . latest(b('config'), 'name') . " WHERE o.name <> 'defaultMenu'");
   // Config keys introduced by 6.0.0 get their default; existing values are never overwritten.
   $seed = $db->prepare('INSERT IGNORE INTO ' . t('config') . ' (name, value) VALUES (?, ?)');
   foreach ($newConfig as $key => $value) {
@@ -454,7 +455,7 @@ try {
 
   // --- Per-user data (live) -----------------------------------------------------------------------
   $db->exec('INSERT INTO ' . t('user_option') . ' (id, user_id, `option`, value)
-    SELECT o.id, u.id, o.`option`, o.value FROM ' . b('user_option') . ' o ' . latest(b('user_option'), 'username, `option`') . ' ' . $J('o', 'username', 'users') . ' WHERE o.`option` IS NOT NULL');
+    SELECT o.id, u.id, o.`option`, o.value FROM ' . b('user_option') . ' o ' . latest(b('user_option'), 'username, `option`') . ' ' . $J('o', 'username', 'users') . " WHERE o.`option` IS NOT NULL AND o.`option` <> 'defaultMenu'");
   $db->exec('INSERT INTO ' . t('user_group') . ' (id, user_id, group_id, type)
     SELECT o.id, u.id, o.groupid, CASE LOWER(TRIM(COALESCE(o.type, \'\'))) WHEN \'manager\' THEN \'manager\' WHEN \'guest\' THEN \'guest\' ELSE \'member\' END
     FROM ' . b('user_group') . ' o ' . latest(b('user_group'), 'username, groupid') . ' ' . $J('o', 'username', 'users') . ' JOIN ' . t('groups') . ' g ON g.id = o.groupid');
@@ -469,7 +470,7 @@ try {
 
   // --- Per-user data (archive). No uniqueness constraints exist there, so every row with a valid owner is kept. ---
   $db->exec('INSERT INTO ' . t('archive_user_option') . ' (id, user_id, `option`, value)
-    SELECT o.id, u.id, o.`option`, o.value FROM ' . b('archive_user_option') . ' o ' . $J('o', 'username', 'archive_users'));
+    SELECT o.id, u.id, o.`option`, o.value FROM ' . b('archive_user_option') . ' o ' . $J('o', 'username', 'archive_users') . " WHERE o.`option` IS NULL OR o.`option` <> 'defaultMenu'");
   $db->exec('INSERT INTO ' . t('archive_user_group') . ' (id, user_id, group_id, type)
     SELECT o.id, u.id, o.groupid, CASE LOWER(TRIM(COALESCE(o.type, \'\'))) WHEN \'manager\' THEN \'manager\' WHEN \'guest\' THEN \'guest\' ELSE \'member\' END
     FROM ' . b('archive_user_group') . ' o ' . $J('o', 'username', 'archive_users') . ' JOIN ' . t('groups') . ' g ON g.id = o.groupid');
@@ -690,7 +691,13 @@ foreach ([
   'user_option', 'user_group', 'user_attachment', 'user_message', 'allowances', 'absence_group', 'region_role', 'permissions',
   'archive_user_option', 'archive_user_group', 'archive_user_attachment', 'archive_user_message', 'archive_allowances', 'attachments', 'config',
 ] as $name) {
-  $diff = $oldCounts[$name] - $newCounts[$name];
+  // Rows of the removed menu position setting are left out on purpose
+  $obsolete = match ($name) {
+    'config' => scalar($db, 'SELECT COUNT(*) FROM ' . b($name) . " WHERE name = 'defaultMenu'"),
+    'user_option', 'archive_user_option' => scalar($db, 'SELECT COUNT(*) FROM ' . b($name) . " WHERE `option` = 'defaultMenu'"),
+    default => 0,
+  };
+  $diff = $oldCounts[$name] - $newCounts[$name] - $obsolete;
   if ($diff > 0) {
     $notes[] = "$diff rows of $name skipped (orphaned or duplicate).";
   }

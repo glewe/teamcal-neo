@@ -59,7 +59,6 @@
 }
 
 body {
-  padding-top: 50px;
   font-family: Lato, Montserrat, "Open Sans", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -202,27 +201,13 @@ body {
  * Main
  * ----------------------------------------------------------------------------
  */
-#mainSidebar {
-  margin-left: 260px;
-  overflow: auto;
-  transition: all .35s ease-in-out;
-}
-
-#mainSidebar:not(.expand) {
-  margin-left: 70px;
-}
-
-#mainNavbar {
-  overflow: auto;
-}
-
-
 div.divider {
   padding: 2px 0 0 0;
   clear: both;
 }
 
 div.page-menu {
+  display: flow-root; /* contains the floated edit button when the toolbar wraps */
   margin-bottom: 18px;
 }
 
@@ -259,7 +244,7 @@ textarea.cke_source {
 #top-link-block {
   position: fixed;
   right: 30px;
-  bottom: 30px;
+  bottom: 60px;
   z-index: 1000;
   display: flex;
   justify-content: center;
@@ -272,6 +257,13 @@ textarea.cke_source {
   opacity: 0;
   transition: background-color .3s, opacity .5s, visibility .5s;
   text-decoration: none;
+}
+
+/* The footer is stacked and therefore higher: stay above it */
+@media (max-width: 767.98px) {
+  #top-link-block {
+    bottom: 108px;
+  }
 }
 
 #top-link-block:hover {
@@ -645,11 +637,6 @@ table.month td.m-label[data-bs-toggle="collapse"][aria-expanded="true"] i {
  * Dark Theme calendar colors
  * ----------------------------------------------------------------------------
  */
-:root[data-bs-theme="dark"] .navbar-dark,
-:root[data-bs-theme="dark"] .navbar-dark .dropdown-menu {
-  background-color: var(--bs-dark-bg-subtle) !important;
-}
-
 :root[data-bs-theme="dark"] table.month th.m-daynumber {
   color: var(--bs-body-color);
   background-color: var(--dark-medium-light);
@@ -794,240 +781,6 @@ table.year div.weeknumber {
 
 /**
  * ----------------------------------------------------------------------------
- * Social Icons
- * ----------------------------------------------------------------------------
- */
-.social-icon a {
-  display: inline-block;
-  width: 40px;
-  height: 40px;
-  margin-right: 0;
-  margin-bottom: 5px;
-  margin-left: 5px;
-  line-height: 40px;
-  color: #ffffff;
-  text-align: center;
-  background-color: #404040;
-  border-top-left-radius: 3px;
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
-  border-bottom-left-radius: 3px;
-  transition-delay: 0s;
-  transition-timing-function: ease;
-  transition-duration: .5s;
-  transition-property: background-color;
-}
-
-.social-icon a[href*="/feed"]:hover {
-  background-color: #f39c12 !important;
-}
-
-.social-icon a[href*="/feed"] .fab::before {
-  content: "\f09e";
-}
-
-.social-icon a[href*=".rss"]:hover {
-  background-color: #f39c12 !important;
-}
-
-.social-icon a[href*=".rss"] .fab::before {
-  content: "\f09e";
-}
-
-.social-icon a[href*="amazon."]:hover {
-  background-color: #ff9900 !important;
-}
-
-.social-icon a[href*="amazon."] .fab::before {
-  content: "\f270";
-}
-
-.social-icon a[href*="behance.net"]:hover {
-  background-color: #1769ff !important;
-}
-
-.social-icon a[href*="behance.net"] .fab::before {
-  content: "\f1b4";
-}
-
-.social-icon a[href*="bitbucket.org"]:hover {
-  background-color: #205081 !important;
-}
-
-.social-icon a[href*="bitbucket.org"] .fab::before {
-  content: "\f171";
-}
-
-.social-icon a[href*="deviantart.com"]:hover {
-  background-color: #05cc47 !important;
-}
-
-.social-icon a[href*="deviantart.com"] .fab::before {
-  content: "\f1bd";
-}
-
-.social-icon a[href*="dribbble.com"]:hover {
-  background-color: #ea4c89 !important;
-}
-
-.social-icon a[href*="dribbble.com"] .fab::before {
-  content: "\f17d";
-}
-
-.social-icon a[href*="dropbox."]:hover {
-  background-color: #007ee5 !important;
-}
-
-.social-icon a[href*="dropbox."] .fab::before {
-  content: "\f16b";
-}
-
-.social-icon a[href*="facebook.com"]:hover {
-  background-color: #4265b9 !important;
-}
-
-.social-icon a[href*="facebook.com"] .fab::before {
-  content: "\f09a";
-}
-
-.social-icon a[href*="flickr.com"]:hover {
-  background-color: #ff0084 !important;
-}
-
-.social-icon a[href*="flickr.com"] .fab::before {
-  content: "\f16e";
-}
-
-.social-icon a[href*="foursquare.com"]:hover {
-  background-color: #2398c9 !important;
-}
-
-.social-icon a[href*="foursquare.com"] .fab::before {
-  content: "\f180";
-}
-
-.social-icon a[href*="github.com"]:hover {
-  background-color: #4183c4 !important;
-}
-
-.social-icon a[href*="github.com"] .fab::before {
-  content: "\f09b";
-}
-
-.social-icon a[href*="instagram.com"]:hover {
-  background-color: #f95b60 !important;
-}
-
-.social-icon a[href*="instagram.com"] .fa::before {
-  content: "\f16d";
-}
-
-.social-icon a[href*="linkedin.com"]:hover {
-  background-color: #005987 !important;
-}
-
-.social-icon a[href*="linkedin.com"] .fab::before {
-  content: "\f0e1";
-}
-
-.social-icon a[href*="mailto"]:hover {
-  background-color: #da4453 !important;
-}
-
-.social-icon a[href*="mailto"] .fab::before {
-  content: "\f003";
-}
-
-.social-icon a[href*="paypal."]:hover {
-  background-color: #003087 !important;
-}
-
-.social-icon a[href*="paypal."] .fab::before {
-  content: "\f1ed";
-}
-
-.social-icon a[href*="pinterest.com"]:hover {
-  background-color: #c31e26 !important;
-}
-
-.social-icon a[href*="pinterest.com"] .fab::before {
-  content: "\f0d2";
-}
-
-.social-icon a[href*="plus.google.com"]:hover {
-  background-color: #dd4b39 !important;
-}
-
-.social-icon a[href*="plus.google.com"] .fab::before {
-  content: "\f0d5";
-}
-
-.social-icon a[href*="skype.com"]:hover {
-  background-color: #0bbff2 !important;
-}
-
-.social-icon a[href*="skype.com"] .fab::before {
-  content: "\f17e";
-}
-
-.social-icon a[href*="soundcloud.com"]:hover {
-  background-color: #ff5500 !important;
-}
-
-.social-icon a[href*="soundcloud.com"] .fab::before {
-  content: "\f1be";
-}
-
-.social-icon a[href*="spotify.com"]:hover {
-  background-color: #81b71a !important;
-}
-
-.social-icon a[href*="spotify.com"] .fab::before {
-  content: "\f1bc";
-}
-
-.social-icon a[href*="tumblr.com"]:hover {
-  background-color: #35506b !important;
-}
-
-.social-icon a[href*="tumblr.com"] .fab::before {
-  content: "\f173";
-}
-
-.social-icon a[href*="twitter.com"]:hover {
-  background-color: #55acee !important;
-}
-
-.social-icon a[href*="twitter.com"] .fab::before {
-  content: "\f099";
-}
-
-.social-icon a[href*="vimeo.com"]:hover {
-  background-color: #1bb6ec !important;
-}
-
-.social-icon a[href*="vimeo.com"] .fab::before {
-  content: "\f194";
-}
-
-.social-icon a[href*="xing.com"]:hover {
-  background-color: #026466 !important;
-}
-
-.social-icon a[href*="xing.com"] .fab::before {
-  content: "\f168";
-}
-
-.social-icon a[href*="youtube.com"]:hover {
-  background-color: #df3333 !important;
-}
-
-.social-icon a[href*="youtube.com"] .fab::before {
-  content: "\f167";
-}
-
-/**
- * ----------------------------------------------------------------------------
  * Tooltip
  * ----------------------------------------------------------------------------
  */
@@ -1121,266 +874,367 @@ ul.timeline h6 {
 
 /**
  * ----------------------------------------------------------------------------
- * Sidebar
+ * Page layout: sidebar, navbar and content wrapper
+ *
+ * The sidebar states are classes on <html>, see public/js/layout.js.
  * ----------------------------------------------------------------------------
  */
-#sidebar {
-  position: fixed;
-  z-index: 1000;
+:root {
+  --tcn-sidebar-width: 256px;
+  --tcn-sidebar-narrow-width: 64px;
+  --tcn-header-height: 65px;
+  --tcn-footer-height: 48px;
+}
+
+.wrapper {
   display: flex;
   flex-direction: column;
-  width: 70px;
-  min-width: 70px;
-  height: 100%;
-  background-color: var(--bs-dark-bg-subtle);
-  transition: all .25s ease-in-out;
+  min-height: 100vh;
+  margin-left: var(--tcn-sidebar-width);
+  transition: margin-left .3s ease-in-out;
 }
 
-#sidebar a {
-  text-decoration: none;
+.tcn-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  overflow: auto;
 }
 
-#sidebar i {
-  color: rgba(255, 255, 255, .75);
+.tcn-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--tcn-footer-height);
+  margin-top: 20px;
+  padding: .75rem 0;
+  font-size: .875rem;
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-tertiary-bg);
+  border-top: 1px solid var(--bs-border-color);
 }
 
-#sidebar.expand {
-  width: 260px;
-  min-width: 260px;
-}
-
-#sidebar.expand .sidebar-sublink i {
-  margin-left: .75rem;
-}
-
-#sidebar.expand .sidebar-link[data-bs-toggle="collapse"]::after {
-  position: absolute;
-  top: 1.4rem;
-  right: 1.5rem;
-  display: inline-block;
-  padding: 2px;
-  content: "";
-  border: solid;
-  border-width: 0 .075rem .075rem 0;
-  transition: all .2s ease-out;
-  transform: rotate(-135deg);
-}
-
-#sidebar.expand .sidebar-link[data-bs-toggle="collapse"].collapsed::after {
-  transition: all .2s ease-out;
-  transform: rotate(45deg);
-}
-
-#sidebar:not(.expand) .sidebar-logo,
-#sidebar:not(.expand) a.sidebar-link span {
-  display: none;
-}
-
-/* Show text for items inside dropdowns (they're already visible in the flyout) */
-#sidebar:not(.expand) .sidebar-dropdown a.sidebar-link span,
-#sidebar:not(.expand) .sidebar-dropdown-nested a.sidebar-link span {
-  display: inline;
-}
-
-#sidebar:not(.expand) .sidebar-item .sidebar-dropdown {
-  position: absolute;
+.tcn-header {
+  position: sticky;
   top: 0;
-  left: 70px;
-  display: none;
-  min-width: 15rem;
-  padding: 0;
-  background-color: var(--bs-dark-bg-subtle);
+  z-index: 1020;
 }
 
-#sidebar:not(.expand) .sidebar-item:hover .has-dropdown + .sidebar-dropdown {
-  display: block;
-  width: max-content;
-  max-height: 30em;
-  opacity: 1;
+.tcn-navbar {
+  height: var(--tcn-header-height);
+  background-color: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
 }
 
-#sidebar:not(.expand) .sidebar-item .has-dropdown + .sidebar-dropdown.show {
-  display: block;
-  width: max-content;
-  max-height: 30em;
-  opacity: 1;
+.tcn-navbar .nav-link {
+  font-size: 1.15rem;
 }
 
-#sidebar:not(.expand) .sidebar-item .sidebar-dropdown-bottom {
-  position: absolute;
-  top: -90px;
-  left: 70px;
-  display: none;
-  min-width: 15rem;
-  padding: 0;
-  background-color: var(--bs-dark-bg-subtle);
+.sidebar-hide-toggle {
+  padding: 0 .5rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  text-decoration: none;
+  color: var(--bs-body-color);
 }
 
-#sidebar:not(.expand) .sidebar-item:hover .has-dropdown + .sidebar-dropdown-bottom {
-  display: block;
-  width: max-content;
-  max-height: 30em;
-  opacity: 1;
+.tcn-navbar-avatar {
+  vertical-align: middle;
 }
 
-#sidebar:not(.expand) .sidebar-item .has-dropdown + .sidebar-dropdown-bottom.show {
-  display: block;
-  width: max-content;
-  max-height: 30em;
-  opacity: 1;
+.tcn-flag {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  vertical-align: text-bottom;
+  border-radius: 2px;
 }
 
-.sidebar-avatar {
-  width: 32px;
-  height: 32px;
-  margin-top: -2px;
-  margin-right: 8px;
-  margin-left: -7px;
-}
-
-.sidebar-divider {
-  padding-top: 0;
-  padding-bottom: 0;
-  margin-top: 0;
-  margin-bottom: 0;
-  color: var(--lewe-primary-light);
-}
-
-.sidebar-item {
+.tcn-notifications {
   position: relative;
 }
 
-.sidebar-link i {
-  margin-right: .75rem;
-  margin-left: -2px;
-  font-size: 1.1rem;
+.tcn-badge {
+  position: absolute;
+  top: .15rem;
+  right: -.35rem;
+  padding: .25em .45em;
+  font-size: .65rem;
 }
 
-a.sidebar-link {
-  display: block;
-  padding: .625rem 1.625rem;
-  font-size: .9rem;
-  color: #ffffff;
-  white-space: nowrap;
-  border-left: 3px solid transparent;
+/* Above the header, below Bootstrap modals (1050+) */
+.tcn-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1030;
+  display: flex;
+  flex-direction: column;
+  width: var(--tcn-sidebar-width);
+  background-color: var(--bs-tertiary-bg);
+  border-right: 1px solid var(--bs-border-color);
+  transition: width .3s ease-in-out, transform .3s ease-in-out, visibility .3s;
 }
 
-a.sidebar-link:hover,
-.sidebar-item:hover > a.sidebar-link,
-.sidebar-link[aria-expanded="true"] {
-  background-color: rgba(255, 255, 255, .075);
-  border-left: 3px solid var(--lewe-primary-light);
+.sidebar-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: var(--tcn-header-height);
+  padding: 0 .5rem 0 1.25rem;
+  border-bottom: 1px solid var(--bs-border-color);
 }
 
-.sidebar-logo {
-  margin: auto 0;
-  white-space: nowrap;
-}
-
-.sidebar-logo a {
+.sidebar-brand-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  gap: .75rem;
   font-size: 1.15rem;
-  font-weight: 600;
-  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--bs-emphasis-color);
 }
 
-.sidebar-nav {
-  flex: 1 1 auto;
-  padding: 1rem 0 2rem 0;
+.sidebar-brand-link i {
+  font-size: 1.4rem;
 }
 
-.sidebar-toggle {
-  padding: 1rem 1.5rem;
-  font-size: 1.5rem;
-  color: #ffffff;
-  cursor: pointer;
-  background-color: transparent;
+.sidebar-brand-link .sidebar-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar-close {
+  display: none;
+  padding: .5rem;
   border: 0;
+  background: transparent;
+  color: var(--bs-body-color);
 }
 
-[data-bs-theme="light"] #sidebar {
-  background-color: var(--bs-secondary-bg);
+.sidebar-scroll {
+  flex: 1;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
-[data-bs-theme="light"] #sidebar:not(.expand) .sidebar-item .sidebar-dropdown {
-  background-color: var(--bs-secondary-bg);
-}
-
-[data-bs-theme="light"] #sidebar:not(.expand) .sidebar-item .sidebar-dropdown-bottom {
-  background-color: var(--bs-secondary-bg);
-}
-
-[data-bs-theme="light"] .sidebar-divider {
-  color: var(--bs-light-bg-subtle);
-}
-
-/**
- * Second-level submenu support
- */
-.sidebar-dropdown-nested {
-  padding-left: 0;
+.sidebar-nav,
+.sidebar-group-items {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
-#sidebar.expand .sidebar-dropdown-nested .sidebar-link {
-  padding-left: 3.25rem;
+.sidebar-title {
+  padding: 1.25rem 1.25rem .4rem;
+  font-size: .75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bs-secondary-color);
 }
 
-#sidebar.expand .sidebar-dropdown-nested .sidebar-sublink i {
-  margin-left: 1.5rem;
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: .75rem;
+  padding: .55rem 1rem .55rem 1.25rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--bs-body-color);
 }
 
-.sidebar-link.has-dropdown-nested::after {
-  position: absolute;
-  top: 1.4rem;
-  right: 1.5rem;
-  display: inline-block;
-  padding: 2px;
-  content: "";
-  border: solid;
-  border-width: 0 .075rem .075rem 0;
-  transition: all .2s ease-out;
-  transform: rotate(-135deg);
+.sidebar-link i {
+  flex-shrink: 0;
+  width: 1.25rem;
+  text-align: center;
 }
 
-.sidebar-link.has-dropdown-nested.collapsed::after {
-  transition: all .2s ease-out;
-  transform: rotate(45deg);
+.sidebar-link .sidebar-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Collapsed sidebar: show nested menus horizontally on hover */
-#sidebar:not(.expand) .sidebar-dropdown .sidebar-dropdown-nested {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  display: none;
-  min-width: 15rem;
-  padding: 0;
-  margin-left: 0;
-  background-color: var(--bs-dark-bg-subtle);
-}
-
-#sidebar:not(.expand) .sidebar-item:hover > .sidebar-dropdown-nested {
-  display: block !important;
-  width: auto;
-  max-height: 30em;
-  opacity: 1;
-}
-
-/* Ensure nested items show on hover of parent in collapsed sidebar */
-#sidebar:not(.expand) .sidebar-dropdown .sidebar-item:hover .sidebar-dropdown-nested {
-  display: block;
-}
-
-/* Light theme support for nested menus */
-[data-bs-theme="light"] #sidebar:not(.expand) .sidebar-dropdown .sidebar-dropdown-nested {
+.sidebar-link:hover {
+  color: var(--bs-emphasis-color);
   background-color: var(--bs-secondary-bg);
 }
 
-/**
- * ----------------------------------------------------------------------------
- * Media Queries
- * ----------------------------------------------------------------------------
- */
+.sidebar-link.active {
+  font-weight: 700;
+  color: var(--bs-emphasis-color);
+  background-color: var(--bs-secondary-bg);
+  border-left-color: var(--lewe-primary-medium-light);
+}
+
+.sidebar-group-toggle::after {
+  content: "\f282"; /* bi-chevron-down */
+  margin-left: auto;
+  font-family: "bootstrap-icons";
+  font-size: .8rem;
+  transition: transform .3s;
+}
+
+.sidebar-group.show > .sidebar-group-toggle::after {
+  transform: rotate(-180deg);
+}
+
+.sidebar-group-items {
+  display: none;
+}
+
+.sidebar-group.show > .sidebar-group-items {
+  display: block;
+}
+
+.sidebar-group-items .sidebar-link {
+  padding-left: 2.25rem;
+  font-size: .9rem;
+}
+
+.sidebar-narrow-toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  height: var(--tcn-footer-height);
+  padding: 0 1.25rem;
+  border: 0;
+  border-top: 1px solid var(--bs-border-color);
+  background: transparent;
+  color: var(--bs-secondary-color);
+}
+
+.sidebar-narrow-toggle:hover {
+  color: var(--bs-emphasis-color);
+  background-color: var(--bs-secondary-bg);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* Tablets and desktops: icons only, or hidden */
+@media (min-width: 769px) {
+  html.sidebar-narrow .tcn-sidebar {
+    width: var(--tcn-sidebar-narrow-width);
+  }
+
+  html.sidebar-narrow .wrapper {
+    margin-left: var(--tcn-sidebar-narrow-width);
+  }
+
+  html.sidebar-narrow .tcn-sidebar .sidebar-text {
+    display: none;
+  }
+
+  html.sidebar-narrow .sidebar-brand {
+    padding: 0 0 0 1.25rem;
+  }
+
+  html.sidebar-narrow .sidebar-title {
+    height: 1.5rem;
+    margin: 0 .75rem;
+    padding: 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--bs-border-color);
+    color: transparent;
+  }
+
+  html.sidebar-narrow .sidebar-group-items .sidebar-link {
+    padding-left: 1.25rem;
+  }
+
+  html.sidebar-narrow .sidebar-group-toggle::after {
+    margin-left: -.5rem;
+    font-size: .6rem;
+  }
+
+  html.sidebar-narrow .sidebar-narrow-toggle {
+    justify-content: center;
+    padding: 0;
+  }
+
+  html.sidebar-narrow .sidebar-narrow-toggle i {
+    transform: rotate(180deg);
+  }
+
+  html.sidebar-hidden .tcn-sidebar {
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+
+  html.sidebar-hidden .wrapper {
+    margin-left: 0;
+  }
+}
+
+/* Phones: the sidebar overlays the page */
+@media (max-width: 768.98px) {
+  .wrapper {
+    margin-left: 0;
+  }
+
+  .tcn-sidebar {
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+
+  html.sidebar-open .tcn-sidebar {
+    visibility: visible;
+    transform: none;
+  }
+
+  html.sidebar-open .sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1025;
+    display: block;
+    background-color: rgba(0, 0, 0, .5);
+  }
+
+  /* All navbar items stay visible: no carets and less space between them */
+  .tcn-navbar .container-fluid {
+    padding-right: .5rem;
+    padding-left: .5rem;
+  }
+
+  .tcn-navbar .navbar-nav .nav-link {
+    padding-right: .4rem;
+    padding-left: .4rem;
+  }
+
+  .tcn-navbar .dropdown-toggle::after {
+    display: none;
+  }
+
+  /* Menus align with the right edge of the screen instead of their item, so none is cut off */
+  .tcn-navbar .navbar-nav .dropdown {
+    position: static;
+  }
+
+  .tcn-navbar .navbar-nav .dropdown-menu {
+    right: .5rem;
+    left: auto;
+  }
+
+  .sidebar-close {
+    display: block;
+  }
+
+  .sidebar-narrow-toggle {
+    display: none;
+  }
+}
+
 @media (min-width: 1400px) {
   table.month th.m-monthname,
   table.month th.m-label,
@@ -1423,92 +1277,14 @@ a.sidebar-link:hover,
   /*body {*/
   /*  min-width: 1280px;*/
   /*}*/
-  #navbar {
-    max-width: 1024px;
-  }
   .container {
     margin-left: 0;
-  }
-}
-
-@media (max-width: 915px) {
-  #navbar {
-    max-width: 915px;
-  }
-}
-
-@media (max-width: 896px) {
-  #navbar {
-    max-width: 896px;
-  }
-}
-
-@media (max-width: 800px) {
-  #navbar {
-    max-width: 800px;
-  }
-}
-
-@media (max-width: 768px) {
-  #navbar {
-    max-width: 768px;
-  }
-}
-
-@media (max-width: 480px) {
-  #navbar {
-    max-width: 480px;
-  }
-}
-
-@media (max-width: 428px) {
-  #navbar {
-    max-width: 428px;
-  }
-}
-
-@media (max-width: 414px) {
-  #navbar {
-    max-width: 414px;
-  }
-}
-
-@media (max-width: 412px) {
-  #navbar {
-    max-width: 412px;
-  }
-}
-
-@media (max-width: 390px) {
-  #navbar {
-    max-width: 390px;
-  }
-}
-
-@media (max-width: 384px) {
-  #navbar {
-    max-width: 384px;
-  }
-}
-
-@media (max-width: 375px) {
-  #navbar {
-    max-width: 375px;
-  }
-}
-
-@media (max-width: 360px) {
-  #navbar {
-    max-width: 360px;
   }
 }
 
 @media (max-width: 320px) {
   img {
     max-width: 310px;
-  }
-  #navbar {
-    max-width: 320px;
   }
   table.month th.m-monthname,
   table.month th.m-label,
@@ -1521,50 +1297,12 @@ a.sidebar-link:hover,
 
 @media print {
   .noprint {
-    display: none;
+    display: none !important;
   }
-}
 
-/**
- * ----------------------------------------------------------------------------
- * Nested Dropdown Support
- * ----------------------------------------------------------------------------
- */
-.dropdown-menu .dropend {
-  position: relative;
-}
-
-.dropdown-menu .dropend .dropdown-menu {
-  top: 0;
-  left: 100%;
-  margin-top: -1px;
-  margin-left: 0;
-}
-
-.dropdown-menu .dropend .dropdown-toggle::after {
-  margin-left: auto;
-  vertical-align: .255em;
-  content: "";
-  border-top: .3em solid transparent;
-  border-right: 0;
-  border-bottom: .3em solid transparent;
-  border-left: .3em solid;
-  float: right;
-  margin-top: .4em;
-}
-
-/* Show on hover */
-.dropdown-menu .dropend:hover > .dropdown-menu {
-  display: block;
-}
-
-/* Show when class is added via JavaScript */
-.dropdown-menu .dropend .dropdown-menu.show {
-  display: block;
-}
-
-.dropdown-menu .dropend > .dropdown-toggle:active {
-  pointer-events: none;
+  .wrapper {
+    margin-left: 0 !important;
+  }
 }
 
 /**
@@ -1576,54 +1314,22 @@ div.dt-container .dt-input {
   background-color: var(--bs-body-bg) !important;
 }
 
-/* Light theme: light gray sidebar and navbar */
-[data-bs-theme="light"] #sidebar i,
-[data-bs-theme="light"] a.sidebar-link,
-[data-bs-theme="light"] .sidebar-logo a,
-[data-bs-theme="light"] .sidebar-toggle {
-  color: var(--bs-body-color);
+/**
+ * ----------------------------------------------------------------------------
+ * DataTables: wide tables
+ *
+ * The tables do not wrap their cells. A table that is wider than its space
+ * scrolls in its own cell, so search and paging stay in place.
+ * ----------------------------------------------------------------------------
+ */
+div.dt-container .dt-layout-table > .dt-layout-full {
+  overflow-x: auto;
 }
 
-[data-bs-theme="light"] a.sidebar-link:hover,
-[data-bs-theme="light"] .sidebar-item:hover > a.sidebar-link,
-[data-bs-theme="light"] .sidebar-link[aria-expanded="true"] {
-  background-color: rgba(0, 0, 0, .06);
-}
-
-[data-bs-theme="light"] .navbar-dark,
-[data-bs-theme="light"] .navbar-dark .dropdown-menu {
-  background-color: var(--bs-secondary-bg) !important;
-}
-
-[data-bs-theme="light"] .navbar-dark {
-  --bs-navbar-color: rgba(0, 0, 0, .65);
-  --bs-navbar-hover-color: rgba(0, 0, 0, .9);
-  --bs-navbar-active-color: #000;
-  --bs-navbar-brand-color: #000;
-  --bs-navbar-brand-hover-color: #000;
-  --bs-navbar-toggler-border-color: rgba(0, 0, 0, .15);
-  --bs-navbar-toggler-icon-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%280, 0, 0, 0.65%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
-}
-
-[data-bs-theme="light"] .navbar-dark .dropdown-menu {
-  --bs-dropdown-color: var(--bs-body-color);
-  --bs-dropdown-link-color: var(--bs-body-color);
-  --bs-dropdown-link-hover-bg: rgba(0, 0, 0, .06);
-}
-
-/* Sticky footer: footer sits at the bottom of the viewport on short pages */
-body.tcn-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
-body.tcn-body > main {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-}
-
-body.tcn-body > main > .tcn-content {
-  flex: 1 0 auto;
+/* Paper cannot scroll: do not cut anything off */
+@media print {
+  .tcn-content,
+  div.dt-container .dt-layout-table > .dt-layout-full {
+    overflow: visible;
+  }
 }

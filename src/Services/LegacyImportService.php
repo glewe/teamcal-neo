@@ -57,8 +57,11 @@ class LegacyImportService
   /** Settings that belong to the old installation and are not carried over. */
   private const EXCLUDED_CONFIG = ['appURL', 'underMaintenance'];
 
-  /** Generated per installation; never carried over (and not worth reporting). */
-  private const SILENT_CONFIG = ['cookieSecret'];
+  /** Never carried over and not worth reporting: generated per installation, or removed in a later release. */
+  private const SILENT_CONFIG = ['cookieSecret', self::OBSOLETE_OPTION];
+
+  /** The menu position setting, removed in 6.2.0: neither the setting nor the user option is imported. */
+  private const OBSOLETE_OPTION = 'defaultMenu';
 
   /** File extensions that are never copied from the old upload folders. */
   private const UNSAFE_EXTENSIONS = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phps', 'phar', 'htaccess', 'htpasswd', 'ini'];
@@ -578,6 +581,15 @@ class LegacyImportService
     while ($cursor['i'] < count($specs)) {
       [$table, $dest, $columns, $map, $newest] = $specs[$cursor['i']];
       $sub = ['last' => $cursor['last'] ?? 0, 'max' => $cursor['max'] ?? null];
+      if ($table === 'user_option' || $table === 'archive_user_option') {
+        $map = function (array $r) use (&$state, $dest, $map): ?array {
+          if (strcasecmp((string) $r['option'], self::OBSOLETE_OPTION) === 0) {
+            $state['stats']['obsolete'][$dest] = ($state['stats']['obsolete'][$dest] ?? 0) + 1;
+            return null;
+          }
+          return $map($r);
+        };
+      }
       $fin = $this->copyPaged($src, $p . $table, $dest, $columns, $sub, $deadline, $map, $newest);
       $cursor['last'] = $sub['last'];
       $cursor['max']  = $sub['max'];
@@ -892,7 +904,8 @@ class LegacyImportService
       }
     }
     foreach (['user_option', 'user_group', 'user_attachment', 'user_message', 'allowances', 'absence_group', 'region_role', 'permissions', 'archive_user_option', 'archive_user_group', 'archive_user_attachment', 'archive_user_message', 'archive_allowances', 'attachments'] as $name) {
-      $diff = $old[$name] - ($new[$name] ?? 0);
+      // Rows of a removed setting are left out on purpose and not reported as lost
+      $diff = $old[$name] - ($new[$name] ?? 0) - ($state['stats']['obsolete'][$name] ?? 0);
       if ($diff > 0) {
         $notes[] = ['rows_' . $name, $diff];
       }

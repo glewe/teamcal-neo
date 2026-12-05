@@ -1,6 +1,8 @@
-﻿<p><strong>Se acaba de crear una cuenta de usuario en %app_name% para usted.</strong></p>
-<p>Utilice la <a href="%app_url%/index.php?action=login">página de inicio de sesión</a> para entrar.</p>
-<p>Sus credenciales son:<br>
-Nombre de usuario: %username%<br>
-Contraseña: %password%</p>
-<p>Asegúrese de cambiar su contraseña inmediatamente después de su primer inicio de sesión en su <a href="%app_url%/index.php?action=profile&profile=%username%">página de perfil</a>.</p>
+<p>Se acaba de crear una cuenta de usuario en %app_name% para usted.</p>
+%box_start%
+<p>Nombre de usuario: %username%</p>
+%box_end%
+<p>Establezca su contraseña con el botón siguiente. El enlace es válido durante 7 días.</p>
+%button%
+<p>Después podrá entrar en la <a href="%app_url%/index.php?action=login">página de inicio de sesión</a>.</p>
+<p>Si el enlace ha caducado, solicite uno nuevo en <a href="%app_url%/index.php?action=passwordrequest">olvidé mi contraseña</a>.</p>

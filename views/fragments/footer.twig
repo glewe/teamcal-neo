@@ -1,0 +1,33 @@
+{# ====================================================================
+view.fragments.footer
+
+Three columns, stacked on phones: copyright, page links, "Powered by".
+==================================================================== #}
+{% set copyrightName = configModel.read('footerCopyright') %}
+{% set copyrightUrl = configModel.read('footerCopyrightUrl') %}
+<footer class="tcn-footer">
+  <div class="container-fluid">
+    <div class="row gy-1 align-items-center text-center">
+      <div class="col-md text-md-start tcn-footer-copyright">
+        {% if copyrightName %}
+          &copy; {{ 'now'|date('Y') }} by
+          {% if copyrightUrl %}
+            <a href="{{ copyrightUrl }}" class="text-decoration-none" target="_blank" rel="noopener">{{ copyrightName }}</a>
+          {% else %}
+            {{ copyrightName }}
+          {% endif %}
+        {% endif %}
+      </div>
+      <div class="col-md-auto tcn-footer-links">
+        <a href="index.php?action={{ CONF.controllers.about.name }}" class="text-decoration-none">{{ LANG.footer_about }}</a>&nbsp;&middot;
+        {% if configModel.read('gdprPolicyPage') %}
+          <a href="index.php?action={{ CONF.controllers.dataprivacy.name }}" class="text-decoration-none">{{ LANG.footer_dataprivacy }}</a>&nbsp;&middot;
+        {% endif %}
+        <a href="index.php?action={{ CONF.controllers.imprint.name }}" class="text-decoration-none">{{ LANG.footer_imprint }}</a>
+      </div>
+      <div class="col-md text-md-end tcn-footer-powered">
+        Powered by <span class="text-nowrap"><i class="bi-calendar-week logo-gradient mx-1" aria-hidden="true"></i><a href="https://teamcalneo.lewe.com" class="text-decoration-none" target="_blank" rel="noopener">TeamCal <strong>Neo</strong></a> {{ constant('APP_VER') }}.{{ constant('APP_BUILD') }}</span>
+      </div>
+    </div>
+  </div>
+</footer>

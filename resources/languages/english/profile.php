@@ -60,12 +60,6 @@ $LANG['profile_custom4'] = 'User custom field 4';
 $LANG['profile_custom4_comment'] = 'Enter a text value of maximal 80 characters.';
 $LANG['profile_custom5'] = 'User custom field 5';
 $LANG['profile_custom5_comment'] = 'Enter a text value of maximal 80 characters.';
-$LANG['profile_defaultMenu'] = 'Menu Position';
-$LANG['profile_defaultMenu_comment'] = 'The TeamCal Neo menu can either be shown horizontally at the top or vertically on the left. The vertical menu is only suited for wide screens while the horizontal menu
- also adjusts to narrow screens (responsive).';
-$LANG['profile_defaultMenu_default'] = 'Default';
-$LANG['profile_defaultMenu_navbar'] = 'Horizontal Top';
-$LANG['profile_defaultMenu_sidebar'] = 'Vertical Left';
 $LANG['profile_edit_title'] = 'Edit profile: ';
 $LANG['profile_email'] = 'E-mail';
 $LANG['profile_email_comment'] = '';
@@ -85,6 +79,8 @@ $LANG['profile_hidden_comment'] = 'With this option you can keep the user active
       not wanted, consider archiving this user.';
 $LANG['profile_id'] = 'ID';
 $LANG['profile_id_comment'] = '';
+$LANG['profile_colorScheme'] = 'Color Scheme';
+$LANG['profile_colorScheme_comment'] = 'Select the color scheme for the user interface. This overrides the site-wide default.';
 $LANG['profile_language'] = 'Language';
 $LANG['profile_language_comment'] = 'Selects a custom language for the application interface.';
 $LANG['profile_lastname'] = 'Lastname';

@@ -531,7 +531,7 @@ $userData['username']    = 'Public';
 $userData['roleid']      = '3'; // 3 = Public
 $userData['color']       = 'default';
 $userData['avatar']      = 'default_male.png';
-$userData['defaultMenu'] = $allConfig['defaultMenu'];
+$userData['messageCount'] = 0;
 //
 // Load all permissions into an array so there is no need to query the database for each permission
 //
@@ -566,11 +566,6 @@ if (L_USER) {
   $userData['avatar'] = $userOptionModel->read($userLoggedIn->username, 'avatar');
   if ($userData['avatar'] && !file_exists(APP_AVATAR_DIR . $userData['avatar'])) {
     $userData['avatar'] = 'default_' . $userOptionModel->read($userLoggedIn->username, 'gender') . '.png';
-  }
-
-  $defaultMenu = $userOptionModel->read($userLoggedIn->username, 'defaultMenu');
-  if ($defaultMenu && $defaultMenu != 'default') {
-    $userData['defaultMenu'] = $defaultMenu;
   }
 
   $userlang = $userOptionModel->read($userLoggedIn->username, 'language');
@@ -609,9 +604,28 @@ if (L_USER && (!isset($_GET['action']) || isset($_GET['action']) && $_GET['actio
     }
   }
   //
+  // Switch color scheme via menu (only allowed when logged in)
+  //
+  if (isset($_POST['appscheme'])) {
+    $postedToken  = $_POST['csrf_token'] ?? '';
+    $sessionToken = $_SESSION['csrf_token'] ?? '';
+    $appScheme    = is_string($_POST['appscheme']) ? (string) sanitize($_POST['appscheme']) : '';
+    if (
+      is_string($postedToken) && is_string($sessionToken) && $sessionToken !== ''
+      && hash_equals($sessionToken, $postedToken)
+      && \App\Helpers\ColorScheme::isValid($appScheme)
+    ) {
+      $userOptionModel->save($luser, 'colorScheme', $appScheme);
+      $query = $_SERVER['QUERY_STRING'] ?? '';
+      header('Location: index.php' . ($query !== '' ? '?' . $query : ''), true, 303);
+      exit;
+    }
+  }
+  //
   // Check for unconfirmed popup messages. If one or more, set controller to message view.
   //
-  $messages = $messageModel->getAllByUser($userLoggedIn->username);
+  $messages                 = $messageModel->getAllByUser($userLoggedIn->username);
+  $userData['messageCount'] = count($messages); // Badge of the navbar bell
   foreach ($messages as $msg) {
     if ($msg['um_popup']) {
       $controller = 'messages';
@@ -666,6 +680,16 @@ if (file_exists(WEBSITE_ROOT . '/resources/languages/' . $language . '/core.php'
 }
 
 //-----------------------------------------------------------------------------
+// RESOLVE COLOR SCHEME
+//
+// The server is the source of truth: guests get the site-wide default and a
+// logged-in user's valid override wins. Missing or unknown values fall back
+// to Classic so existing installations keep their appearance.
+//
+$userColorScheme = L_USER ? (string) $userOptionModel->read($luser, 'colorScheme') : null;
+$colorScheme     = \App\Helpers\ColorScheme::resolve($userColorScheme, (string) ($allConfig['colorScheme'] ?? ''));
+
+//-----------------------------------------------------------------------------
 // PREPARE VIEW
 //
 $htmlData['title'] = $allConfig['appTitle'];
@@ -681,6 +705,7 @@ $htmlData['copyright']     = APP_COPYRIGHT;
 $htmlData['license']       = APP_LICENSE;
 $htmlData['locale']        = $LANG['locale'];
 $htmlData['jQueryTheme']   = $allConfig['jqtheme'];
+$htmlData['colorScheme']   = $colorScheme;
 $htmlData['cookieConsent'] = (bool) $allConfig['cookieConsent'];
 
 

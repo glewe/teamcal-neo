@@ -189,6 +189,8 @@ class MessagesController extends BaseController
 
     $viewData['messages'] = $this->messageModel->getAll();
     $viewData['msgData']  = $this->messageModel->getAllByUser($this->userLoggedIn->username); // Mapped for Twig
+    // Read after the form actions, so it replaces the count index.php took before them (navbar badge)
+    $viewData['messageCount'] = count($viewData['msgData']);
     $viewData['users']    = $this->userModel->getAll();
     $viewData['groups']   = $this->groupModel->getAll();
 

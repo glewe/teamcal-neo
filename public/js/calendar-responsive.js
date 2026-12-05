@@ -12,7 +12,8 @@
     return '240';
   }
 
-  var container = document.querySelector('.container.content[data-cal-width]');
+  // Not '.container': in wide mode width-modes.js has already turned it into '.container-fluid'
+  var container = document.querySelector('.content[data-cal-width]');
   if (!container) return;
 
   var currentBreakpoint = container.getAttribute('data-cal-width');
@@ -39,7 +40,7 @@
       if (overlay) overlay.style.display = 'flex';
       var url = new URL(window.location.href);
       url.searchParams.set('width', next);
-      window.location.href = url.toString();
+      window.location.replace(url.toString()); // no history entry: one Back leaves the calendar
     }, 300);
   });
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Helpers\ColorScheme;
 use App\Models\AbsenceDayModel;
 use App\Models\AbsenceGroupModel;
 use App\Models\AbsenceModel;
@@ -262,6 +263,16 @@ abstract class BaseController
       global $language, $appLanguages, $userData;
       $data['allConfig']       = array_merge($this->allConfig, $data['allConfig'] ?? []);
       $data['htmlData']        = array_merge($this->htmlData, $data['htmlData'] ?? []);
+
+      // The scheme may have changed earlier in this request (profile update or
+      // config save), so resolve it again from the current values before render.
+      $username   = (string) ($this->userLoggedIn->username ?? '');
+      $userScheme = $username !== '' ? (string) $this->userOptionModel->read($username, 'colorScheme') : null;
+      $data['htmlData']['colorScheme'] = ColorScheme::resolve(
+        $userScheme,
+        (string) ($data['allConfig']['colorScheme'] ?? '')
+      );
+
       $data['userData']        = $userData;
       $data['CONF']            = $this->CONF;
       $data['LANG']            = array_merge($this->LANG, $data['LANG'] ?? []);

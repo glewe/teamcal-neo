@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\BaseController;
+use App\Helpers\ColorScheme;
 use App\Models\UserModel;
 use App\Models\UploadModel;
+use App\Services\PasswordTokenService;
 
 /**
  * User Edit Controller
@@ -254,25 +256,33 @@ class UserEditController extends BaseController
     }
 
 
-    $viewData['defaultMenuList'] = [
-      ['val' => 'default', 'name' => $this->LANG['profile_defaultMenu_default'], 'selected' => ($this->userOptionModel->read($profile, 'defaultMenu') == 'default')],
-      ['val' => 'navbar', 'name' => $this->LANG['profile_defaultMenu_navbar'], 'selected' => ($this->userOptionModel->read($profile, 'defaultMenu') == 'navbar')],
-      ['val' => 'sidebar', 'name' => $this->LANG['profile_defaultMenu_sidebar'], 'selected' => ($this->userOptionModel->read($profile, 'defaultMenu') == 'sidebar')],
-    ];
+    $currentColorScheme = ColorScheme::resolve(
+      (string) $this->userOptionModel->read($profile, 'colorScheme'),
+      (string) ($this->allConfig['colorScheme'] ?? '')
+    );
+    $viewData['colorSchemeList'] = [];
+    foreach (ColorScheme::all() as $scheme) {
+      $viewData['colorSchemeList'][] = [
+        'val'      => $scheme,
+        'name'     => $this->LANG['colorScheme_' . $scheme] ?? ucfirst($scheme),
+        'selected' => ($currentColorScheme === $scheme),
+      ];
+    }
 
     $viewData['options'] = [
       ['prefix' => 'profile', 'name' => 'language', 'type' => 'list', 'values' => $viewData['languageList']],
       ['prefix' => 'profile', 'name' => 'showMonths', 'type' => 'text', 'placeholder' => '', 'value' => $this->userOptionModel->read($profile, 'showMonths'), 'maxlength' => '2', 'error' => ($inputAlert['showMonths'] ?? '')],
       ['prefix' => 'profile', 'name' => 'calfilterGroup', 'type' => 'list', 'values' => $viewData['calfilterGroups']],
       ['prefix' => 'profile', 'name' => 'region', 'type' => 'list', 'values' => $viewData['regionList']],
-      ['prefix' => 'profile', 'name' => 'defaultMenu', 'type' => 'list', 'values' => $viewData['defaultMenuList']],
+      ['prefix' => 'profile', 'name' => 'colorScheme', 'type' => 'list', 'values' => $viewData['colorSchemeList']],
     ];
 
     // Avatar
     $viewData['avatars'] = getFiles(APP_AVATAR_DIR, $this->CONF['avatarExtensions'], 'is_');
 
     // Account
-    $roles = $this->roleModel->getAll();
+    $viewData['roles'] = [];
+    $roles             = $this->roleModel->getAll();
     foreach ($roles as $role) {
       $viewData['roles'][] = ['val' => $role['id'], 'name' => $role['name'], 'selected' => ($UP->getRole($UP->username) == $role['id'])];
     }
@@ -456,16 +466,10 @@ class UserEditController extends BaseController
       $newUserOptions['calfilterGroup'] = $_POST['sel_calfilterGroup'];
     }
     $newUserOptions["region"] = $_POST['sel_region'] ?? '1';
-    if (isset($_POST['sel_defaultMenu'])) {
-      if ($_POST['sel_defaultMenu'] != $this->userOptionModel->read($profile, 'defaultMenu')) {
-        if ($profile == $this->userLoggedIn->username) {
-          $reloadPage = true;
-        }
-      }
-      $newUserOptions['defaultMenu'] = $_POST['sel_defaultMenu'];
-    }
-    else {
-      $newUserOptions['defaultMenu'] = 'default';
+
+    if (isset($_POST['sel_colorScheme'])) {
+      $postedColorScheme             = (string) $_POST['sel_colorScheme'];
+      $newUserOptions['colorScheme'] = ColorScheme::isValid($postedColorScheme) ? $postedColorScheme : ColorScheme::CLASSIC;
     }
 
     if (isAllowed("useraccount")) {
@@ -571,6 +575,11 @@ class UserEditController extends BaseController
       $this->userOptionModel->deleteUserOption($profile, 'secret');
     }
     $UP->update($profile);
+
+    // A "set password" link that has not been used yet must not outlive the password change
+    if ($passwordChanged) {
+      (new PasswordTokenService($this->userOptionModel))->delete($profile);
+    }
 
     // The login cookie is signed with the password hash (LoginModel): users who
     // change their own password get a new cookie instead of being logged out.

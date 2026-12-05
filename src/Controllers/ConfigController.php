@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\BaseController;
+use App\Helpers\ColorScheme;
 use App\Models\LicenseModel;
 
 /**
@@ -143,7 +144,6 @@ class ConfigController extends BaseController
     $viewData['footer'] = [
       ['prefix' => 'config', 'name' => 'footerCopyright', 'type' => 'text', 'placeholder' => '', 'value' => $allConfig["footerCopyright"], 'maxlength' => '160'],
       ['prefix' => 'config', 'name' => 'footerCopyrightUrl', 'type' => 'text', 'placeholder' => '', 'value' => $allConfig["footerCopyrightUrl"], 'maxlength' => '160'],
-      ['prefix' => 'config', 'name' => 'footerSocialLinks', 'type' => 'textarea', 'value' => $allConfig["footerSocialLinks"], 'rows' => 5, 'placeholder' => ""],
     ];
 
     $viewData['homepage'] = [
@@ -205,11 +205,20 @@ class ConfigController extends BaseController
     $viewData['fonts'][] = ['val' => 'poppins', 'name' => 'Poppins', 'selected' => ($allConfig['font'] == 'poppins')];
     $viewData['fonts'][] = ['val' => 'roboto', 'name' => 'Roboto', 'selected' => ($allConfig['font'] == 'roboto')];
 
+    $currentColorScheme = ColorScheme::resolve(null, (string) ($allConfig['colorScheme'] ?? ''));
+    foreach (ColorScheme::all() as $scheme) {
+      $viewData['colorSchemeList'][] = [
+        'val'      => $scheme,
+        'name'     => $this->LANG['colorScheme_' . $scheme] ?? ucfirst($scheme),
+        'selected' => ($currentColorScheme === $scheme),
+      ];
+    }
+
     $viewData['theme'] = [
-      ['prefix' => 'config', 'name' => 'defaultMenu', 'type' => 'radio', 'values' => ['navbar', 'sidebar'], 'value' => $allConfig["defaultMenu"]],
       ['prefix' => 'config', 'name' => 'jqtheme', 'type' => 'list', 'values' => $viewData['jqueryUIThemeList']],
       ['prefix' => 'config', 'name' => 'jqthemeSample', 'type' => 'date', 'value' => ''],
       ['prefix' => 'config', 'name' => 'font', 'type' => 'list', 'values' => $viewData['fonts']],
+      ['prefix' => 'config', 'name' => 'colorScheme', 'type' => 'list', 'values' => $viewData['colorSchemeList']],
     ];
 
     $viewData['user'] = [
@@ -296,7 +305,6 @@ class ConfigController extends BaseController
 
     $newConfig["footerCopyright"]    = sanitizeParam($_POST['txt_footerCopyright']);
     $newConfig["footerCopyrightUrl"] = (strlen($_POST['txt_footerCopyrightUrl']) && filter_var($_POST['txt_footerCopyrightUrl'], FILTER_VALIDATE_URL)) ? sanitizeParam($_POST['txt_footerCopyrightUrl']) : "";
-    $newConfig["footerSocialLinks"]  = sanitizeParam($_POST['txt_footerSocialLinks']);
 
     if ($_POST['opt_homepage']) {
       $newConfig["homepage"] = $_POST['opt_homepage'];
@@ -363,9 +371,11 @@ class ConfigController extends BaseController
     $newConfig["versionCompare"]   = (isset($_POST['chk_versionCompare']) && $_POST['chk_versionCompare']) ? "1" : "0";
     $newConfig["underMaintenance"] = (isset($_POST['chk_underMaintenance']) && $_POST['chk_underMaintenance']) ? "1" : "0";
 
-    $newConfig["defaultMenu"] = $_POST['opt_defaultMenu'] ?? 'navbar';
-    $newConfig["jqtheme"]     = $_POST['sel_jqtheme'] ?? "smoothness";
-    $newConfig["font"]        = $_POST['sel_font'] ?? "default";
+    $newConfig["jqtheme"] = $_POST['sel_jqtheme'] ?? "smoothness";
+    $newConfig["font"]    = $_POST['sel_font'] ?? "default";
+
+    $postedColorScheme        = (string) ($_POST['sel_colorScheme'] ?? '');
+    $newConfig["colorScheme"] = ColorScheme::isValid($postedColorScheme) ? $postedColorScheme : ColorScheme::CLASSIC;
 
     $newConfig["userCustom1"] = sanitizeParam($_POST['txt_userCustom1'] ?? '');
     $newConfig["userCustom2"] = sanitizeParam($_POST['txt_userCustom2'] ?? '');

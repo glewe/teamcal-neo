@@ -653,44 +653,21 @@ class AbsenceService {
 
   //---------------------------------------------------------------------------
   /**
-   * Sends an email to all users that subscribed to a user calendar change event.
+   * Asks the group managers of a user by email to approve absences.
    *
-   * @param string   $username     Username
-   * @param string[] $absences     Array of absences
+   * @param string   $username     Username of the user who requested the absences
+   * @param string[] $absences     The requested days, e.g. "2026-12-24 (Vacation)"
    * @param string   $errorMessage Error message reference
    *
    * @return void
    */
   public function sendAbsenceApprovalNotifications(string $username, array $absences, string &$errorMessage = ''): void {
-    $language = $this->configModel->read('defaultLanguage');
-    $appTitle = $this->configModel->read('appTitle');
-    $appURL   = $this->configModel->read('appURL');
-    $absList  = "<ul>";
-    foreach ($absences as $abs) {
-      $absList .= "<li>" . $abs . "</li>";
-    }
-    $absList .= "</ul>";
-
-    $subject = str_replace('%app_name%', $appTitle, $this->LANG['email_subject_absence_approval']);
-    $message = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/email_html.html');
-    $intro   = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/intro.html');
-    $body    = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/body_absence_approval.html');
-    $outro   = (string) file_get_contents(WEBSITE_ROOT . '/resources/templates/' . $language . '/outro.html');
-
-    $message = str_replace('%intro%', $intro, $message);
-    $message = str_replace('%body%', $body, $message);
-    $message = str_replace('%outro%', $outro, $message);
-    $message = str_replace('%app_name%', $appTitle, $message);
-    $message = str_replace('%app_url%', $appURL, $message);
-    $message = str_replace('%fullname%', $this->userModel->getFullname($username), $message);
-    $message = str_replace('%username%', $username, $message);
-    $message = str_replace('%absences%', $absList, $message);
-
-    $users = $this->userModel->getAll('lastname', 'firstname', 'ASC', false, true);
+    $fullname = $this->userModel->getFullname($username);
+    $users    = $this->userModel->getAll('lastname', 'firstname', 'ASC', false, true);
     foreach ($users as $profile) {
       if ($this->userGroupModel->isGroupManagerOfUser($profile['username'], $username)) {
         $mailError = '';
-        if (!sendEmail($profile['email'], $subject, $message, '', $mailError)) {
+        if (!sendAbsenceApprovalMail($profile, $username, $fullname, $absences, $mailError)) {
           if (!empty($errorMessage)) {
             $errorMessage .= '<br>';
           }
