@@ -1,5 +1,104 @@
 # TeamCal Neo Upgrade Information
 
+## [6.2.x] -> [6.3.0]
+
+6.3.0 brings the absence request and approval workflow and a more fine-grained permission
+management.
+
+Absence types that have **Approval required** switched on, no longer write the days into
+the calendar when a user enters them. The user files a request instead, and the days
+appear when a manager approves it.
+
+A database update script adds the table for the requests, one option for the absence types,
+three request permissions and seven administration permissions. The `admin` permission
+stays as an umbrella, and every existing `admin` grant is copied to the new permissions
+so no role loses access.
+
+**Requirements:** unchanged (PHP 8.2 or newer, MariaDB 10.4+ or MySQL 8.0+). You can upgrade
+from any 6.2.x version. Older versions: upgrade to 6.2.0 first.
+
+### Before you start
+
+1. **Back up your files and your database.** In phpMyAdmin: select your database, click
+   **Export**, choose **Custom** and save the `.sql` file. Download the whole TeamCal Neo
+   folder with your FTP client.
+2. Optional: switch on *Under Maintenance* (Administration -> System Settings) while you
+   upgrade.
+3. Check which absence types have *Approval required* (Administration -> Absence Types).
+   They change their behaviour with this release, see "What changes" below.
+
+### Replace the files
+
+4. Delete all files and folders from your TeamCal Neo installation directory, **except** the
+   `.env` file and the folder `public/upload`.
+5. Download the new release and unzip all files into the same directory. Make sure the
+   `.htaccess` files are uploaded too. If your FTP client asks whether to overwrite files in
+   `public/upload`, choose **skip**.
+6. Delete `installation.php` from the root directory.
+7. If PHP runs as another user than your FTP user, make the folders `cache`, `temp` and
+   `temp/twig` writable for it again.
+
+### Update the database
+
+8. Use **one** of these ways:
+   - **phpMyAdmin (most hosting packages):** run the statements in
+     `sql/update_6.2.x_to_6.3.0.sql`. Replace the table prefix `tcneo_` first if your
+     `DB_PREFIX` in `.env` is different.
+   - **Command line (SSH):** in the TeamCal Neo folder run
+     `php sql/migrate_6.2.x_to_6.3.0.php --dry-run` to see what will be done, then
+     `php sql/migrate_6.2.x_to_6.3.0.php --confirm-backup`. The script lists the absence types
+     that use approval, adds the new permissions and can be run again safely.
+
+   The update creates the table `absence_requests`, adds the column `pending_coverage` to the
+   absence types and adds the permissions `requestsview`, `requestsmanage`, `requestsall`,
+   `adminconfig`, `adminusers`, `admindatabase`, `adminlog`, `adminpermissions`, `admininfo`
+   and `adminallowances`. Existing data is not changed.
+
+### Check
+
+9. Log in as administrator and check that the footer shows version 6.3.0. Open the new
+   **Requests** page in the sidebar.
+10. If any page looks broken or shows old content, open **Administration -> System
+    Settings**, tab **System**, click **Clear Cache** and reload the page in your browser.
+11. Check **Administration -> Permissions**: *Absence Requests (View Own)* is on for all roles except
+    Public, *Absence Requests (Decide Managed Groups)* for the Administrator and for roles that may edit the
+    calendars of their groups, *Absence Requests (Decide All)* for the Administrator only. Adjust it to your
+    organization.
+12. In the same **Administration** group, the seven specific administration permissions were
+    added. For every role that had *Administration (All)* on, they are on as well. Turn the
+    umbrella off and grant only the areas a role needs if you want least-privilege
+    administration.
+13. Switch *Under Maintenance* off again, if you switched it on.
+
+### What changes for your users
+
+- **Absence types with Approval required:** users who are not managers of the person file a
+  request (one per range of consecutive days of one type, per month). The calendar does not
+  change until the request is approved. Open requests show hatched in the calendar and are
+  counted as pending in the allowance and, unless the absence type opts out, in the
+  coverage checks.
+- **Who decides:** any manager of one of the groups of the user, the first decision wins. A
+  user without a manager is decided by the administrators. A manager without a co-manager
+  approves their own requests at once.
+- **Managers and administrators** who edit the calendar of a user in their scope keep
+  writing directly; an approved request marked "entered directly" is kept for the history.
+- **Requests page:** tabs Pending, History and My requests. A reason is required to decline
+  a request. Requesters see the reason and can withdraw an open request, or withdraw it and
+  enter it again.
+- **Emails:** managers get an email for every request filed for them, requesters get one for
+  every decision. If emails are switched off in the System Settings, nobody is mailed, but
+  all events are written to the log.
+- **Administration permissions:** *Administration (All)* is split into *Configuration*,
+  *Users*, *Database*, *Log*, *Permissions*, *PHP Info* and *Allowances*. Existing `admin`
+  grants are copied to all seven, so no role loses access. The umbrella stays and still
+  grants every area; turn it off to grant only the parts a role needs.
+- **Old entries are not converted.** Absences that were entered before the upgrade and carry
+  the "not approved" daynote stay as they are. The daynote and the email that asked the
+  manager to edit the calendar are gone.
+- **Imports and BulkEdit** are not changed and write no requests.
+- Requests are deleted together with their user. Restoring an archived user brings back the
+  calendar days but not the requests.
+
 ## [6.1.x] -> [6.2.0]
 
 6.2.0 brings a new page layout: one sidebar and one navbar for everyone. Your data stays

@@ -583,7 +583,7 @@ class LanguageLoader
 
     // Controller-specific file mapping
     $controllerFileMap = [
-      'home'              => [],
+      'home'              => ['home', 'absence'],
       'about'             => ['about'],
       'absenceedit'       => ['absence', 'calendar'],
       'absenceicon'       => ['absence'],
@@ -634,6 +634,7 @@ class LanguageLoader
       'regionedit'        => ['region'],
       'regions'           => ['region'],
       'remainder'         => ['remainder', 'calendar', 'absence', 'userlist'],
+      'requests'          => ['requests'],
       'roleedit'          => ['role'],
       'roles'             => ['role'],
       'setup2fa'          => ['profile'],

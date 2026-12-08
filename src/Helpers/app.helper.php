@@ -17,6 +17,9 @@ if (!defined('VALID_ROOT')) {
 /**
  * Checks whether a user is authorized in the active permission scheme.
  *
+ * Permission names are compared in lower case so a mixed-case key resolves the
+ * same way as the lower-case matrix shown on the permissions page.
+ *
  * @param string|null $permission The permission to check.
  *
  * @return boolean True if the user is allowed, false otherwise.
@@ -47,13 +50,13 @@ function isAllowed(?string $permission = ''): bool {
     // Check permission by role.
     //
     $userLoggedIn->findByName($user);
-    return in_array(['permission' => $permission, 'role' => $userLoggedIn->role], $permissions);
+    return in_array(['permission' => strtolower($permission), 'role' => $userLoggedIn->role], $permissions);
   }
   else {
     //
     // It's a public user.
     //
-    return in_array(['permission' => $permission, 'role' => 3], $permissions);
+    return in_array(['permission' => strtolower($permission), 'role' => 3], $permissions);
   }
 }
 

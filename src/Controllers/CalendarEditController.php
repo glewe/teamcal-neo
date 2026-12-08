@@ -4,9 +4,11 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\BaseController;
+use App\Models\AbsenceRequestModel;
 use App\Models\CalendarDayModel;
 use App\Models\LicenseModel;
 use App\Models\PatternModel;
+use App\Services\CalendarMonthBuilderService;
 use DateTime;
 
 /**
@@ -21,6 +23,9 @@ use DateTime;
  */
 class CalendarEditController extends BaseController
 {
+  /** Strike through an absence that waits to be cancelled; light with dark edges, so it shows on any type color */
+  private const PENDING_CANCEL_STYLE = 'background-image: linear-gradient(to top right, transparent calc(50% - 3px), #000 calc(50% - 3px), #000 calc(50% - 2px), #fff calc(50% - 2px), #fff calc(50% + 2px), #000 calc(50% + 2px), #000 calc(50% + 3px), transparent calc(50% + 3px));';
+
   //---------------------------------------------------------------------------
   /**
    * Execute the controller logic.
@@ -287,6 +292,8 @@ class CalendarEditController extends BaseController
           $approved         = $this->absenceService->approveAbsences($caluser, $viewData['year'], $viewData['month'], $currentAbsences, $requestedAbsences, $viewData['regionid'], $mailError);
           $approvalResult   = $approved['approvalResult'];
           $approvedAbsences = $approved['approvedAbsences'];
+          $requestDays      = $approved['requestDays'];
+          $cancelDays       = $approved['cancelDays'];
 
           $sendNotification = false;
           $alerttype        = 'success';
@@ -300,16 +307,22 @@ class CalendarEditController extends BaseController
             $alertText = $this->LANG['caledit_alert_update_' . $approvalResult] . '<br><br><strong>' . $this->LANG['log_email_error'] . '</strong><br>' . $mailError;
           }
 
+          $writeAbsences = null;
           switch ($approvalResult) {
             case 'all':
+              // Days that wait for a decision keep what the calendar has
+              $writeAbsences = $requestedAbsences;
+              foreach (array_keys($requestDays + $cancelDays) as $key) {
+                $writeAbsences[$key] = $currentAbsences[$key];
+              }
               $logText .= $this->LANG['approved'] . '<br>';
-              foreach ($requestedAbsences as $key => $val) {
+              foreach ($writeAbsences as $key => $val) {
                 if ($val) {
                   $logText .= '- ' . $viewData['year'] . $viewData['month'] . sprintf("%02d", $key) . ': ' . $this->absenceModel->getName((string) $val) . '<br>';
                 }
               }
-              $this->absenceDayModel->setMonthMap($caluser, $viewData['year'], $viewData['month'], $requestedAbsences);
-              $sendNotification = true;
+              $this->absenceDayModel->setMonthMap($caluser, $viewData['year'], $viewData['month'], $writeAbsences);
+              $sendNotification = array_diff_assoc(array_map('strval', $writeAbsences), array_map('strval', $currentAbsences)) !== [];
               break;
             case 'partial':
               $logText .= $this->LANG['partially_approved'] . '<br>';
@@ -318,7 +331,8 @@ class CalendarEditController extends BaseController
                   $logText .= '- ' . $viewData['year'] . $viewData['month'] . sprintf("%02d", $key) . ': ' . $this->absenceModel->getName((string) $val) . '<br>';
                 }
               }
-              $this->absenceDayModel->setMonthMap($caluser, $viewData['year'], $viewData['month'], $approved['approvedAbsences']);
+              $writeAbsences = $approved['approvedAbsences'];
+              $this->absenceDayModel->setMonthMap($caluser, $viewData['year'], $viewData['month'], $writeAbsences);
               $sendNotification = true;
               $alerttype = 'info';
               foreach ($approved['declinedReasons'] as $reason) {
@@ -337,6 +351,27 @@ class CalendarEditController extends BaseController
               break;
           }
 
+          // Approval workflow: what a manager entered directly is recorded as approved; what a user entered for a type
+          // that needs approval becomes a request (the days are written when a manager approves)
+          $summaryText  = $this->LANG['caledit_alert_update_' . $approvalResult];
+          $requestCount = 0;
+          if (!empty($approved['direct'])) {
+            if ($writeAbsences !== null) {
+              $this->absenceRequestService->recordDirectEntries($caluser, $this->userLoggedIn->username, $viewData['year'], $viewData['month'], $currentAbsences, $writeAbsences);
+            }
+          }
+          elseif ($requestDays || $cancelDays) {
+            $filed = $this->absenceRequestService->submitMonthChanges($caluser, $this->userLoggedIn->username, $viewData['year'], $viewData['month'], $requestDays, $cancelDays);
+            foreach ($filed['created'] as $request) {
+              $requestCount += $request['auto'] ? 0 : 1;
+              $logText      .= '<br>' . $this->LANG['approval_required'] . ': ' . $request['start_day'] . ' - ' . $request['end_day'] . ' ' . $this->absenceModel->getName((string) $request['absence_id']);
+            }
+            if ($requestCount > 0) {
+              $alerttype   = 'info';
+              $summaryText = str_replace('%1%', (string) $requestCount, $this->LANG['caledit_alert_update_requested']);
+            }
+          }
+
           $mailError = '';
           if ($this->allConfig['emailNotifications'] && $sendNotification) {
             sendUserCalEventNotifications("changed", $caluser, $viewData['year'], $viewData['month'], $mailError);
@@ -352,7 +387,7 @@ class CalendarEditController extends BaseController
           $alertData['type']    = (empty($mailError)) ? $alerttype : 'warning';
           $alertData['title']   = (empty($mailError)) ? $this->LANG['alert_' . $alerttype . '_title'] : $this->LANG['alert_warning_title'];
           $alertData['subject'] = $this->LANG['caledit_alert_update'];
-          $alertData['text']    = $this->LANG['caledit_alert_update_' . $approved['approvalResult']];
+          $alertData['text']    = $summaryText;
           if (!empty($mailError)) {
             $alertData['text'] .= '<br><br><strong>' . $this->LANG['log_email_error'] . '</strong><br>' . $mailError;
           }
@@ -440,7 +475,7 @@ class CalendarEditController extends BaseController
         $allowed = true;
       }
       elseif (!$this->userModel->isHidden($usr['username'])) {
-        if (isAllowed("calendareditall") || (isAllowed("calendareditgroup") && $this->userGroupModel->shareGroups($usr['username'], $this->userLoggedIn->username))) {
+        if (isAllowed("calendareditall") || (isAllowed("calendareditgroup") && $this->userGroupModel->shareGroups($usr['username'], $this->userLoggedIn->username)) || (isAllowed("calendareditgroupmanaged") && $this->userGroupModel->isGroupManagerOfUser($this->userLoggedIn->username, $usr['username']))) {
           $allowed = true;
         }
       }
@@ -493,6 +528,10 @@ class CalendarEditController extends BaseController
     $viewMonthMap             = $this->absenceDayModel->getMonthMap($viewData['username'], $viewData['year'], $viewData['month']);
     $viewData['calendarDays'] = [];
     $currDate                 = date('Y-m-d');
+    $pendingMap               = $this->absenceRequestService->pendingMonthMap($viewData['username'], $viewData['year'], $viewData['month']);
+    $cancelMap                = $this->absenceRequestService->pendingMonthMap($viewData['username'], $viewData['year'], $viewData['month'], AbsenceRequestModel::KIND_CANCEL);
+    $trustedRoles             = explode(',', $this->allConfig['trustedRoles']);
+    $seesConfidential         = $this->userLoggedIn->username === $viewData['username'] || $this->userLoggedIn->is_system || in_array($this->userModel->getRole($this->userLoggedIn->username), $trustedRoles);
     $monthDaynotes            = $this->daynoteModel->getRangeForUser(
       $viewData['year'] . $viewData['month'] . '01',
       $viewData['year'] . $viewData['month'] . sprintf('%02d', $viewData['dateInfo']['daysInMonth']),
@@ -526,10 +565,30 @@ class CalendarEditController extends BaseController
         }
         $day['absenceStyle'] = ' style="' . $color . $bgcolor . $border . '"';
         $day['absenceIcon']  = $this->allConfig['symbolAsIcon'] ? $this->absenceModel->getSymbol((string) $day['currentAbsence']) : '<span class="' . $this->absenceModel->getIcon((string) $day['currentAbsence']) . '"></span>';
+        // An open cancellation of this absence: crossed out until a manager decides
+        $currentId = (string) $day['currentAbsence'];
+        if (($cancelMap[$i] ?? 0) == $currentId && ($seesConfidential || !$this->absenceModel->isConfidential($currentId))) {
+          $tooltip             = str_replace('%1%', $this->absenceModel->getName($currentId), $this->LANG['cal_tt_pending_cancel']);
+          $day['absenceStyle'] = ' style="' . $color . $bgcolor . $border . self::PENDING_CANCEL_STYLE . '" data-bs-toggle="tooltip" title="' . htmlspecialchars($tooltip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . '"';
+        }
       }
       else {
         $day['absenceStyle'] = $day['style'];
         $day['absenceIcon']  = '';
+        // An open request: the absence type in its colors, hatched, as in the month view
+        $pendingId = (string) ($pendingMap[$i] ?? '');
+        if ($pendingId !== '' && ($seesConfidential || !$this->absenceModel->isConfidential($pendingId))) {
+          $style = 'color:#' . $this->absenceModel->getColor($pendingId) . ';';
+          if (!$this->absenceModel->getBgTrans($pendingId)) {
+            $style .= 'background-color:#' . $this->absenceModel->getBgColor($pendingId) . ';';
+          }
+          if ($day['isToday']) {
+            $style .= 'border-left: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';border-right: ' . $this->allConfig['todayBorderSize'] . 'px solid #' . $this->allConfig['todayBorderColor'] . ';';
+          }
+          $tooltip             = str_replace('%1%', $this->absenceModel->getName($pendingId), $this->LANG['cal_tt_pending']);
+          $day['absenceStyle'] = ' style="' . $style . CalendarMonthBuilderService::PENDING_STYLE . '" data-bs-toggle="tooltip" title="' . htmlspecialchars($tooltip, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false) . '"';
+          $day['absenceIcon']  = $this->allConfig['symbolAsIcon'] ? $this->absenceModel->getSymbol($pendingId) : '<span class="' . $this->absenceModel->getIcon($pendingId) . '"></span>';
+        }
       }
       if ($note = $monthDaynotes[$day['date']] ?? null) {
         $day['daynoteIcon']    = 'fas fa-sticky-note';

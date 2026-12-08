@@ -113,6 +113,7 @@ class AbsenceEditController extends BaseController
             'chk_hide_in_profile'   => 'hide_in_profile',
             'chk_confidential'      => 'confidential',
             'chk_takeover'          => 'takeover',
+            'chk_pending_coverage'  => 'pending_coverage',
             'chk_show_in_remainder' => 'show_in_remainder',
           ];
 
@@ -198,6 +199,7 @@ class AbsenceEditController extends BaseController
     $viewData['hide_in_profile']   = $AA->hide_in_profile;
     $viewData['confidential']      = $AA->confidential;
     $viewData['takeover']          = $AA->takeover;
+    $viewData['pending_coverage']  = $AA->pending_coverage;
     $viewData['show_in_remainder'] = $AA->show_in_remainder;
 
     $groups                     = $this->groupModel->getAll();
@@ -223,6 +225,7 @@ class AbsenceEditController extends BaseController
         ['prefix' => 'abs', 'name' => 'counts_as', 'type' => 'list', 'values' => $viewData['otherAbs'], 'topvalue' => ['val' => '0', 'name' => 'None']],
         ['prefix' => 'abs', 'name' => 'counts_as_present', 'type' => 'check', 'value' => $viewData['counts_as_present']],
         ['prefix' => 'abs', 'name' => 'approval_required', 'type' => 'check', 'value' => $viewData['approval_required']],
+        ['prefix' => 'abs', 'name' => 'pending_coverage', 'type' => 'check', 'value' => $viewData['pending_coverage']],
         ['prefix' => 'abs', 'name' => 'manager_only', 'type' => 'check', 'value' => $viewData['manager_only']],
         ['prefix' => 'abs', 'name' => 'hide_in_profile', 'type' => 'check', 'value' => $viewData['hide_in_profile']],
         ['prefix' => 'abs', 'name' => 'confidential', 'type' => 'check', 'value' => $viewData['confidential']],

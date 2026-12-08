@@ -931,6 +931,7 @@ class StatisticsController extends BaseController
         $totalGroupRemainder   = $absenceAllowance * $userCount;
         foreach ($users as $user) {
           $totalGroupRemainder -= $this->absenceService->countAbsence($user['username'], (string) $abs['id'], $countFrom, $countTo, false, false);
+          $totalGroupRemainder -= $this->absenceRequestService->pendingDays($user['username'], (int) $abs['id'], (string) $viewData['year']);
         }
         $dataAllowance[]    = $totalAbsenceAllowance;
         $dataRemainder[]    = $totalGroupRemainder;
@@ -943,6 +944,7 @@ class StatisticsController extends BaseController
         $dataAllowance[] = $groupRemainder;
         foreach ($users as $user) {
           $groupRemainder -= $this->absenceService->countAbsence($user['username'], (string) $abs['id'], $countFrom, $countTo, false, false);
+          $groupRemainder -= $this->absenceRequestService->pendingDays($user['username'], (int) $abs['id'], (string) $viewData['year']);
         }
         $dataRemainder[]    = $groupRemainder;
         $viewData['total'] += $groupRemainder;
@@ -1012,40 +1014,35 @@ class StatisticsController extends BaseController
     $data   = [];
     $total  = 0;
 
-    // Filter absences
-    $filteredAbsences = array_filter($viewData['absences'], function ($abs) {
-      return !((bool) $abs['counts_as_present']);
-    });
-
     // Get users depending on group filter
     $users = ($viewData['groupid'] == "all")
       ? $this->userModel->getAll('lastname', 'firstname', 'ASC', false, false)
       : $this->userGroupModel->getAllForGroup((string) $viewData['groupid']);
 
-    for ($m = 1; $m <= 12; $m++) {
-      $monthName = date("M", (int) mktime(0, 0, 0, $m, 10)); // Short month name
-      $labels[]  = '"' . $monthName . '"';
-
-      $from = $viewData['year'] . '-' . sprintf('%02d', $m) . '-01';
-      $to   = $viewData['year'] . '-' . sprintf('%02d', $m) . '-' . date('t', (int) mktime(0, 0, 0, $m, 1, (int) $viewData['year']));
-
-      $countFrom = str_replace('-', '', $from);
-      $countTo   = str_replace('-', '', $to);
-
-      $monthCount = 0;
-
-      foreach ($users as $user) {
-        if ($viewData['absid'] == 'all') {
-          foreach ($filteredAbsences as $abs) {
-            $monthCount += $this->absenceService->countAbsence($user['username'], (string) $abs['id'], $countFrom, $countTo, false, false);
-          }
-        }
-        else {
-          $monthCount += $this->absenceService->countAbsence($user['username'], (string) $viewData['absid'], $countFrom, $countTo, false, false);
-        }
+    $userIds = [];
+    foreach ($users as $user) {
+      $userId = (int) ($user['user_id'] ?? $user['id'] ?? 0);
+      if ($userId > 0) {
+        $userIds[] = $userId;
       }
-      $data[]  = $monthCount;
-      $total  += $monthCount;
+    }
+
+    // 'all' keeps the historic behaviour: every absence type except those that
+    // count as present. A selected type is counted as-is, even if present.
+    $absenceIds     = $viewData['absid'] == 'all' ? [] : [(int) $viewData['absid']];
+    $excludePresent = $viewData['absid'] == 'all';
+    $monthly        = $this->absenceDayModel->countMonthly($userIds, (string) $viewData['year'], $absenceIds, $excludePresent);
+    $monthShort     = $this->LANG['monthShort'] ?? [];
+
+    for ($m = 1; $m <= 12; $m++) {
+      $monthName = is_array($monthShort) && isset($monthShort[$m])
+        ? (string) $monthShort[$m]
+        : date("M", (int) mktime(0, 0, 0, $m, 10));
+      $labels[] = '"' . $monthName . '"';
+
+      $monthCount = $monthly[$m] ?? 0;
+      $data[]     = $monthCount;
+      $total     += $monthCount;
     }
 
     $viewData['labels'] = implode(',', $labels);

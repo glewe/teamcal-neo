@@ -209,6 +209,7 @@ CREATE TABLE `tcneo_absences` (
   `hide_in_profile` tinyint(1) NOT NULL,
   `confidential` tinyint(1) NOT NULL,
   `takeover` tinyint(1) NOT NULL,
+  `pending_coverage` tinyint(1) NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `idx_counts_as` (`counts_as`),
   CONSTRAINT `fk_absences_counts_as` FOREIGN KEY (`counts_as`) REFERENCES `tcneo_absences` (`id`) ON DELETE SET NULL
@@ -418,6 +419,54 @@ CREATE TABLE `tcneo_absence_days` (
 
 -- --------------------------------------------------------
 --
+-- Table structure for table `tcneo_absence_requests`
+--
+-- Approval workflow (6.3.0). One row per request: a date range, one absence
+-- type, one decision. tcneo_absence_days stays the source of truth for the
+-- calendar and only ever holds approved days; a request is materialised
+-- there when it is approved. `kind` 'cancel' asks to remove days of an
+-- approved request (`cancels_request_id`). `start_half`/`end_half` = only
+-- half a day on the first/last day. `days` is the allowance count of the
+-- request. Deleting the user deletes the requests (ownership FK); the
+-- requesting or deciding user may be deleted without losing the request.
+--
+DROP TABLE IF EXISTS `tcneo_absence_requests`;
+
+CREATE TABLE `tcneo_absence_requests` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` int(10) unsigned NOT NULL,
+  `absence_id` int(10) unsigned NOT NULL,
+  `kind` enum('add', 'cancel') NOT NULL DEFAULT 'add',
+  `cancels_request_id` bigint(20) unsigned DEFAULT NULL,
+  `start_day` date NOT NULL,
+  `end_day` date NOT NULL,
+  `start_half` tinyint(1) NOT NULL DEFAULT 0,
+  `end_half` tinyint(1) NOT NULL DEFAULT 0,
+  `days` decimal(6, 2) NOT NULL DEFAULT 0.00,
+  `status` enum('requested', 'approved', 'declined', 'cancelled') NOT NULL DEFAULT 'requested',
+  `requested_by` int(10) unsigned DEFAULT NULL,
+  `requested_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `decided_by` int(10) unsigned DEFAULT NULL,
+  `decided_at` timestamp NULL DEFAULT NULL,
+  `decision_reason` varchar(255) NOT NULL DEFAULT '',
+  `note` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_status_user` (`status`, `user_id`),
+  KEY `idx_user_start` (`user_id`, `start_day`),
+  KEY `idx_absence` (`absence_id`),
+  KEY `idx_cancels` (`cancels_request_id`),
+  KEY `idx_requested_by` (`requested_by`),
+  KEY `idx_decided_by` (`decided_by`),
+  CONSTRAINT `chk_ar_range` CHECK (`end_day` >= `start_day`),
+  CONSTRAINT `fk_ar_user` FOREIGN KEY (`user_id`) REFERENCES `tcneo_users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_ar_absence` FOREIGN KEY (`absence_id`) REFERENCES `tcneo_absences` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_ar_cancels` FOREIGN KEY (`cancels_request_id`) REFERENCES `tcneo_absence_requests` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ar_requested_by` FOREIGN KEY (`requested_by`) REFERENCES `tcneo_users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_ar_decided_by` FOREIGN KEY (`decided_by`) REFERENCES `tcneo_users` (`id`) ON DELETE SET NULL
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+--
 -- Table structure for table `tcneo_allowances`
 --
 DROP TABLE IF EXISTS `tcneo_allowances`;
@@ -591,6 +640,7 @@ VALUES
   ('jqtheme', 'base'),
   ('licExpiryWarning', '30'),
   ('licKey', ''),
+  ('logAbsence', '1'),
   ('logCalendar', '1'),
   ('logCalendarOptions', '1'),
   ('logConfig', '1'),
@@ -611,6 +661,7 @@ VALUES
   ('logRole', '1'),
   ('logUpload', '1'),
   ('logUser', '1'),
+  ('logcolorAbsence', 'default'),
   ('logcolorCalendar', 'default'),
   ('logcolorCalendarOptions', 'danger'),
   ('logcolorConfig', 'danger'),
@@ -630,6 +681,7 @@ VALUES
   ('logcolorUpload', 'primary'),
   ('logcolorUser', 'primary'),
   ('logfilterCalendar Options', '0'),
+  ('logfilterAbsence', '1'),
   ('logfilterCalendar', '1'),
   ('logfilterCalendarOptions', '1'),
   ('logfilterConfig', '1'),
@@ -724,7 +776,7 @@ VALUES
   ('welcomeIcon', 'None'),
   (
     'welcomeText',
-    '<h3><img alt=\"\" src=\"public/upload/files/logo-128.png\" style=\"float:left; height:128px; margin-bottom:24px; margin-right:24px; width:128px\" />Welcome to TeamCal Neo</h3>\r\n\r\n<p>TeamCal Neo is a day-based online calendar that allows to easily manage your team\'s events and absences and displays them in an intuitive interface. You can manage absence types, holidays, regional calendars and much more.</p>\r\n\r\n<p>TeamCal Neo requires a yearly license subscription for a fee.</p>\r\n\r\n<p>Its little brother \"<a href=\"http://tcneobasic.lewe.com\">TeamCal Neo Basic</a>\" , however, remains free and offers the core features of the calendar.</p>\r\n\r\n<h3>Links:</h3>\r\n\r\n<ul>\r\n  <li><a href=\"https://teamcalneo.lewe.com/\" target=\"_blank\">Product Page</a></li>\r\n  <li><a href=\"https://book.lewe.com/teamcalneo/\" target=\"_blank\">Documentation</a></li>\r\n</ul>\r\n\r\n<h3>Login</h3>\r\n\r\n<p>Select Login from the User menu to login and use the following accounts to give this demo a test drive:</p>\r\n\r\n<p><strong>Admin account:</strong></p>\r\n\r\n<p>admin/Qwer!1234</p>\r\n\r\n<p><strong>User accounts:</strong></p>\r\n\r\n<p>ccarl/Qwer!1234<br />\r\nblightyear/Qwer!1234<br />\r\ndduck/Qwer!1234<br />\r\neinstein/Qwer!1234<br />\r\nsgonzalez/Qwer!1234<br />\r\nphead/Qwer!1234<br />\r\nmmouse/Qwer!1234<br />\r\nmimouse/Qwer!1234<br />\r\nsman/Qwer!1234</p>\r\n\r\n<p><strong>LDAP test account (when activating the <a href=\"https://book.lewe.com/teamcalneo/administration/ldap-authentication\">LDAP test configuration</a>):</strong></p>\r\n\r\n<p>einstein/password</p>\r\n'
+    '<h3><img alt=\"\" src=\"public/upload/files/logo-128.png\" style=\"float:left; height:128px; margin-bottom:24px; margin-right:24px; width:128px\" />Welcome to TeamCal Neo</h3>\r\n\r\n<p>TeamCal Neo is a day-based online calendar that allows to easily manage your team\'s events and absences and displays them in an intuitive interface. You can manage absence types, requests and approvals, holidays, regional calendars and much more.</p>\r\n\r\n<p>TeamCal Neo requires a yearly license subscription for a fee.</p>\r\n\r\n<h3>Links:</h3>\r\n\r\n<ul>\r\n  <li><a href=\"https://teamcalneo.lewe.com/\" target=\"_blank\">Product Page</a></li>\r\n  <li><a href=\"https://book.lewe.com/teamcalneo/\" target=\"_blank\">Documentation</a></li>\r\n</ul>\r\n\r\n<h3>Login</h3>\r\n\r\n<p>Select Login from the User menu to login and use the following accounts to give this demo a test drive:</p>\r\n\r\n<p><strong>Admin account:</strong></p>\r\n\r\n<p>admin/Qwer!1234</p>\r\n\r\n<p><strong>User accounts:</strong></p>\r\n\r\n<p>ccarl/Qwer!1234<br />\r\nblightyear/Qwer!1234<br />\r\ndduck/Qwer!1234<br />\r\neinstein/Qwer!1234<br />\r\nsgonzalez/Qwer!1234<br />\r\nphead/Qwer!1234<br />\r\nmmouse/Qwer!1234<br />\r\nmimouse/Qwer!1234<br />\r\nsman/Qwer!1234</p>\r\n\r\n<p><strong>LDAP test account (when activating the <a href=\"https://book.lewe.com/teamcalneo/administration/ldap-authentication\">LDAP test configuration</a>):</strong></p>\r\n\r\n<p>einstein/password</p>\r\n'
   ),
   ('welcomeTitle', 'Welcome To TeamCal Neo');
 
@@ -1016,7 +1068,57 @@ VALUES
   ('Default', 'usernotifications', 5, 0),
   ('Default', 'usernotifications', 4, 0),
   ('Default', 'useroptions', 5, 0),
-  ('Default', 'useroptions', 4, 0);
+  ('Default', 'useroptions', 4, 0),
+  ('Default', 'requestsview', 1, 1),
+  ('Default', 'requestsview', 2, 1),
+  ('Default', 'requestsview', 3, 0),
+  ('Default', 'requestsview', 4, 1),
+  ('Default', 'requestsview', 5, 1),
+  ('Default', 'requestsmanage', 1, 1),
+  ('Default', 'requestsmanage', 2, 0),
+  ('Default', 'requestsmanage', 3, 0),
+  ('Default', 'requestsmanage', 4, 1),
+  ('Default', 'requestsmanage', 5, 0),
+  ('Default', 'requestsall', 1, 1),
+  ('Default', 'requestsall', 2, 0),
+  ('Default', 'requestsall', 3, 0),
+  ('Default', 'requestsall', 4, 0),
+  ('Default', 'requestsall', 5, 0),
+  ('Default', 'adminconfig', 1, 1),
+  ('Default', 'adminconfig', 2, 0),
+  ('Default', 'adminconfig', 3, 0),
+  ('Default', 'adminconfig', 4, 0),
+  ('Default', 'adminconfig', 5, 0),
+  ('Default', 'adminusers', 1, 1),
+  ('Default', 'adminusers', 2, 0),
+  ('Default', 'adminusers', 3, 0),
+  ('Default', 'adminusers', 4, 0),
+  ('Default', 'adminusers', 5, 0),
+  ('Default', 'admindatabase', 1, 1),
+  ('Default', 'admindatabase', 2, 0),
+  ('Default', 'admindatabase', 3, 0),
+  ('Default', 'admindatabase', 4, 0),
+  ('Default', 'admindatabase', 5, 0),
+  ('Default', 'adminlog', 1, 1),
+  ('Default', 'adminlog', 2, 0),
+  ('Default', 'adminlog', 3, 0),
+  ('Default', 'adminlog', 4, 0),
+  ('Default', 'adminlog', 5, 0),
+  ('Default', 'adminpermissions', 1, 1),
+  ('Default', 'adminpermissions', 2, 0),
+  ('Default', 'adminpermissions', 3, 0),
+  ('Default', 'adminpermissions', 4, 0),
+  ('Default', 'adminpermissions', 5, 0),
+  ('Default', 'admininfo', 1, 1),
+  ('Default', 'admininfo', 2, 0),
+  ('Default', 'admininfo', 3, 0),
+  ('Default', 'admininfo', 4, 0),
+  ('Default', 'admininfo', 5, 0),
+  ('Default', 'adminallowances', 1, 1),
+  ('Default', 'adminallowances', 2, 0),
+  ('Default', 'adminallowances', 3, 0),
+  ('Default', 'adminallowances', 4, 0),
+  ('Default', 'adminallowances', 5, 0);
 
 -- --------------------------------------------------------
 --

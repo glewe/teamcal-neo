@@ -479,33 +479,6 @@ function sendUserCalEventNotifications(string $event, string $username, string $
 
 //-----------------------------------------------------------------------------
 /**
- * Asks one manager to approve the absences a user has requested.
- *
- * @param array<string, mixed> $manager      User record of the manager
- * @param string               $username     The user who requested the absences
- * @param string               $fullname     That user's full name
- * @param string[]             $absences     The requested days, plain text
- * @param string               $errorMessage Error message (optional, passed by reference)
- *
- * @return bool True if email was sent successfully, false otherwise
- */
-function sendAbsenceApprovalMail(array $manager, string $username, string $fullname, array $absences, string &$errorMessage = ''): bool {
-  global $logModel;
-
-  try {
-    $markup = static fn(string $language): array => ['absences' => mailRenderer()->bulletList($absences)];
-    return sendNotificationMails([$manager], 'absence_approval', ['fullname' => $fullname, 'username' => $username], 'logAbsence', 'absence approval', $errorMessage, $markup);
-  } catch (Exception $e) {
-    if (isset($logModel)) {
-      $logModel->logEvent("logAbsence", "System", "Failed to send absence approval email: ", $e->getMessage());
-    }
-    $errorMessage = "General: " . $e->getMessage();
-    return false;
-  }
-}
-
-//-----------------------------------------------------------------------------
-/**
  * Sends a message written by a user, in the layout of the application and in
  * its default language.
  *

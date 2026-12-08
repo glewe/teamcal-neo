@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\AbsenceDayModel;
+use App\Models\AbsenceRequestModel;
 use App\Models\AbsenceModel;
 use App\Models\AllowanceModel;
 use App\Models\CalendarDayModel;
@@ -38,6 +39,9 @@ use App\Models\UserOptionModel;
  */
 class CalendarMonthBuilderService
 {
+  /** Cell style of a day that waits for the decision of a request: hatched over the colors of the absence type */
+  public const PENDING_STYLE = 'background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.65) 0, rgba(255,255,255,.65) 3px, transparent 3px, transparent 7px);';
+
   private AbsenceModel    $absenceModel;
   private AbsenceDayModel $absenceDayModel;
   private CalendarDayModel $calendarDayModel;
@@ -70,11 +74,14 @@ class CalendarMonthBuilderService
   private array $userRegionCache = [];
   private ?string $loggedInRole = null;
   private ?AllowanceModel $allowanceModel;
+  private ?AbsenceRequestModel $requestModel;
 
   /** @var array<string, int> Registered users: username => id */
   private array $userIds = [];
   /** @var array<string, array<int, array<int, int>>> YYYYMM => [userId => [day => absenceId]] */
   private array $absenceMaps = [];
+  /** @var array<string, array<int, array<int, int>>> YYYYMM => [userId => [day => absenceId]] of open requests */
+  private array $pendingMaps = [];
   /** @var array<string, array<string, array<int, array{id: int, daynote: string, color: string, confidential: string}>>> YYYYMM|region => DaynoteModel::getRangeMap() */
   private array $daynoteMaps = [];
   /** @var array<string, true> Ranges (from|to) whose absence counts were preloaded since the last preloadUsers() */
@@ -99,6 +106,7 @@ class CalendarMonthBuilderService
    * @param array<string, mixed>  $CONF
    * @param array<string, string> $LANG
    * @param AllowanceModel|null   $allowanceModel For preloading the allowances of the monitored absences
+   * @param AbsenceRequestModel|null $requestModel For the overlay of open absence requests
    */
   public function __construct(
     AbsenceModel    $absenceModel,
@@ -115,9 +123,11 @@ class CalendarMonthBuilderService
     array           $allConfig,
     array           $CONF,
     array           $LANG,
-    ?AllowanceModel $allowanceModel = null
+    ?AllowanceModel $allowanceModel = null,
+    ?AbsenceRequestModel $requestModel = null
   ) {
     $this->allowanceModel = $allowanceModel;
+    $this->requestModel   = $requestModel;
     $this->absenceModel              = $absenceModel;
     $this->absenceDayModel             = $absenceDayModel;
     $this->calendarDayModel             = $calendarDayModel;
@@ -169,6 +179,7 @@ class CalendarMonthBuilderService
     if ($this->configModel->read('monitorAbsence')) {
       $this->allowanceModel?->preload($ids);
       $this->preloadCounts($year . '0101', $year . '1231');
+      $this->requestModel?->preloadPendingSums($ids, $year . '-01-01', $year . '-12-31');
     }
   }
 
@@ -226,6 +237,25 @@ class CalendarMonthBuilderService
     }
     // A user registered after the month was read (by a later preloadUsers() call)
     return $this->absenceMaps[$key][$userId] ?? $this->absenceDayModel->getMonthMap($username, $year, $month);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The days of a user in a month that wait for the decision of a request, as
+   * [day => absenceId], from the month map of all registered users (one query
+   * per month).
+   *
+   * @return array<int, int>
+   */
+  private function pendingMonthMap(string $username, string $year, string $month): array {
+    if ($this->requestModel === null || !isset($this->userIds[$username])) {
+      return [];
+    }
+    $key = $year . $month;
+    if (!isset($this->pendingMaps[$key])) {
+      $this->pendingMaps[$key] = $this->requestModel->getOpenMonthMaps(array_values($this->userIds), $year, $month);
+    }
+    return $this->pendingMaps[$key][$this->userIds[$username]] ?? [];
   }
 
   //---------------------------------------------------------------------------
@@ -348,11 +378,12 @@ class CalendarMonthBuilderService
       $this->preloadTooltipCounts((string) $vmonth['year'], (string) $vmonth['month']);
     }
     $monthMap = $this->absenceMonthMap($username, (string) $vmonth['year'], (string) $vmonth['month']);
+    $pendingMap = $this->pendingMonthMap($username, (string) $vmonth['year'], (string) $vmonth['month']);
     $daystart = $vmonth['dayStart'] ?? 1;
     $dayend   = $vmonth['dayEnd']   ?? $vmonth['dateInfo']['daysInMonth'];
 
     for ($i = $daystart; $i <= $dayend; $i++) {
-      $dayData          = $this->prepareDayData($username, $i, (string) $vmonth['year'], $vmonth['month'], $vmonth['dayStyles'][$i] ?? '', $trustedRoles, $currDate, $viewData, (string) $viewData['regionid'], $monthMap[$i] ?? 0);
+      $dayData          = $this->prepareDayData($username, $i, (string) $vmonth['year'], $vmonth['month'], $vmonth['dayStyles'][$i] ?? '', $trustedRoles, $currDate, $viewData, (string) $viewData['regionid'], $monthMap[$i] ?? 0, $pendingMap[$i] ?? 0);
       $mRow['days'][$i] = $dayData;
 
       if (!isset($countedUsersPerMonth[$monthKey][$username])) {
@@ -377,6 +408,7 @@ class CalendarMonthBuilderService
         $this->preloadTooltipCounts((string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
       }
       $nextMonthMap = $this->absenceMonthMap($username, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
+      $nextPendingMap = $this->pendingMonthMap($username, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum));
 
       $nextMonthEditLink = null;
       if ($editAllowed) {
@@ -385,7 +417,7 @@ class CalendarMonthBuilderService
       $mRow['nextMonthEditLink'] = $nextMonthEditLink;
 
       for ($i = 1; $i <= 15; $i++) {
-        $dayData              = $this->prepareDayData($username, $i, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum), $vmonth['dayStyles']['next_' . $i] ?? '', $trustedRoles, $currDate, $viewData, (string) $viewData['regionid'], $nextMonthMap[$i] ?? 0);
+        $dayData              = $this->prepareDayData($username, $i, (string) $nextMonthYear, sprintf('%02d', $nextMonthNum), $vmonth['dayStyles']['next_' . $i] ?? '', $trustedRoles, $currDate, $viewData, (string) $viewData['regionid'], $nextMonthMap[$i] ?? 0, $nextPendingMap[$i] ?? 0);
         $mRow['nextDays'][$i] = $dayData;
 
         if (!isset($countedUsersPerMonth[$monthKey][$username])) {
@@ -709,6 +741,7 @@ class CalendarMonthBuilderService
    * @param array<string, mixed> $viewData
    * @param string               $regionid
    * @param int                  $absId    Absence ID assigned to this user/day, 0 = none
+   * @param int                  $pendingAbsId Absence type of an open request for this user/day, 0 = none
    *
    * @return array<string, mixed>
    */
@@ -722,7 +755,8 @@ class CalendarMonthBuilderService
     string $currDate,
     array  $viewData,
     string $regionid,
-    int    $absId
+    int    $absId,
+    int    $pendingAbsId = 0
   ): array {
     // Same as date('Y-m-d', (int) mktime(...)) for the valid dates passed here, without the calls per cell
     $loopDate = sprintf('%04d-%02d-%02d', (int) $year, (int) $month, $day);
@@ -738,7 +772,8 @@ class CalendarMonthBuilderService
       'daynoteTooltip'    => null,
       'daynoteColor'      => null,
       'birthdayIndicator' => false,
-      'regionalHoliday'   => false
+      'regionalHoliday'   => false,
+      'isPending'         => false
     ];
 
     if ($absId) {
@@ -795,6 +830,15 @@ class CalendarMonthBuilderService
         $dayData['tooltip'] = $this->LANG['cal_tt_absent'];
       }
     }
+    elseif ($pendingAbsId && $this->pendingVisible($pendingAbsId, $username, $trustedRoles, $viewData)) {
+      // An open request: the absence type in its colors, hatched, and not counted as absent
+      $absAttrs           = $this->getAbsenceAttrs((string) $pendingAbsId);
+      $bgcolor            = $absAttrs['bgTrans'] ? '' : 'background-color: #' . $absAttrs['bgColor'] . ';';
+      $dayData['style']  .= 'color: #' . $absAttrs['color'] . ';' . $bgcolor . self::PENDING_STYLE;
+      $dayData['icon']    = $this->configModel->read('symbolAsIcon') ? $absAttrs['symbol'] : '<span class="' . $absAttrs['icon'] . '"></span>';
+      $dayData['tooltip'] = str_replace('%1%', $absAttrs['name'], $this->LANG['cal_tt_pending']);
+      $dayData['isPending'] = true;
+    }
     else {
       if ($loopDate < $currDate && $viewData['pastDayColor']) {
         $dayData['style'] .= "background-color:#" . $viewData['pastDayColor'] . ";";
@@ -831,6 +875,31 @@ class CalendarMonthBuilderService
     }
 
     return $dayData;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether the overlay of an open request may be shown to the logged-in user:
+   * under the same rules as an absence (confidential types only for trusted
+   * roles, the user and system admins), except that nothing at all is shown
+   * to the others, not even a grey cell (Q18). With the absence filter on, only
+   * requests of the filtered type are shown.
+   *
+   * @param int                  $absId        Absence type of the request
+   * @param string               $username     The user the request is for
+   * @param string[]             $trustedRoles Roles that may see confidential types
+   * @param array<string, mixed> $viewData
+   *
+   * @return bool
+   */
+  private function pendingVisible(int $absId, string $username, array $trustedRoles, array $viewData): bool {
+    if ($viewData['absfilter'] && $absId != $viewData['absid']) {
+      return false;
+    }
+    if ($this->getAbsenceAttrs((string) $absId)['isConfidential']) {
+      return in_array($this->getLoggedInRole(), $trustedRoles) || $this->userLoggedIn->is_system || $this->userLoggedIn->username === $username;
+    }
+    return true;
   }
 
   //---------------------------------------------------------------------------

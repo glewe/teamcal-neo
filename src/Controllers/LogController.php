@@ -68,6 +68,7 @@ class LogController extends BaseController
     $this->configModel->save("logto", $logToday['ISO'] . ' 23:59:59.999999');
 
     $logtypes = [
+      'Absence',
       'Calendar',
       'CalendarOptions',
       'Config',
@@ -312,7 +313,7 @@ class LogController extends BaseController
     foreach ($logtypes as $lt) {
       $newConfig["log" . $lt]       = (isset($_POST['chk_log' . $lt]) && $_POST['chk_log' . $lt]) ? "1" : "0";
       $newConfig["logfilter" . $lt] = (isset($_POST['chk_logfilter' . $lt]) && $_POST['chk_logfilter' . $lt]) ? "1" : "0";
-      $newConfig["logcolor" . $lt]  = $_POST['opt_logcolor' . $lt] ? $_POST['opt_logcolor' . $lt] : "default";
+      $newConfig["logcolor" . $lt]  = !empty($_POST['opt_logcolor' . $lt]) ? $_POST['opt_logcolor' . $lt] : "default";
     }
     $this->configModel->saveBatch($newConfig);
     $this->logModel->logEvent("logLog", $this->userLoggedIn->username, "log_log_updated");

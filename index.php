@@ -150,6 +150,7 @@ use App\Core\Router;
 use App\Models\AbsenceDayModel;
 use App\Models\AbsenceGroupModel;
 use App\Models\AbsenceModel;
+use App\Models\AbsenceRequestModel;
 use App\Models\AllowanceModel;
 use App\Models\AttachmentModel;
 use App\Models\AvatarModel;
@@ -176,6 +177,7 @@ use App\Models\UserOptionModel;
 //
 require_once WEBSITE_ROOT . '/config/config.db.php';
 require_once WEBSITE_ROOT . '/config/config.controller.php';
+require_once WEBSITE_ROOT . '/config/config.permissions.php';
 require_once WEBSITE_ROOT . '/config/config.app.php';
 require_once WEBSITE_ROOT . '/src/Helpers/LanguageLoader.php';
 global $CONF;
@@ -301,12 +303,11 @@ $container->set('TemplateEngine', function () {
 
 // Services
 $container->set('AbsenceService', function ($c) {
-  return new App\Services\AbsenceService(
+  $service = new App\Services\AbsenceService(
     $c->get('AbsenceModel'),
     $c->get('AbsenceDayModel'),
     $c->get('AllowanceModel'),
     $c->get('ConfigModel'),
-    $c->get('DaynoteModel'),
     $c->get('GroupModel'),
     $c->get('HolidayModel'),
     $c->get('CalendarDayModel'),
@@ -315,6 +316,47 @@ $container->set('AbsenceService', function ($c) {
     $c->get('UserLoggedIn'),
     $c->get('LANG')
   );
+  $service->setRequestService($c->get('AbsenceRequestService'));
+  return $service;
+});
+
+$container->set('ApprovalService', function () {
+  return new App\Services\ApprovalService();
+});
+
+$container->set('AbsenceRequestService', function ($c) use ($CONF) {
+  $service = new App\Services\AbsenceRequestService(
+    $c->get('DbModel')->db,
+    $CONF,
+    $c->get('AbsenceRequestModel'),
+    $c->get('AbsenceDayModel'),
+    $c->get('AbsenceModel'),
+    $c->get('ConfigModel'),
+    $c->get('GroupModel'),
+    $c->get('PermissionModel'),
+    $c->get('UserGroupModel'),
+    $c->get('UserModel'),
+    $c->get('ApprovalService')
+  );
+
+  // Log and emails of the state changes of requests
+  $notifier = new App\Services\AbsenceRequestNotifier(
+    $c->get('LogModel'),
+    $c->get('ConfigModel'),
+    $c->get('UserModel'),
+    $c->get('AbsenceModel'),
+    $service,
+    static function (array $profiles, string $template, array $values, array $translated): bool {
+      $error  = '';
+      $markup = $translated === [] ? null : static function (string $language) use ($translated): array {
+        $texts = mailRenderer()->texts($language);
+        return array_map(static fn(string $key): string => (string) ($texts[$key] ?? ''), $translated);
+      };
+      return sendNotificationMails($profiles, $template, $values, 'logAbsence', 'absence request', $error, $markup);
+    }
+  );
+  $service->setListener($notifier->handle(...));
+  return $service;
 });
 
 $container->set('UserService', function ($c) {
@@ -348,7 +390,29 @@ $container->set('CalendarMonthBuilderService', function ($c) {
     $c->get('allConfig'),
     $c->get('CONF'),
     $c->get('LANG'),
-    $c->get('AllowanceModel')
+    $c->get('AllowanceModel'),
+    $c->get('AbsenceRequestModel')
+  );
+});
+
+$container->set('DashboardService', function ($c) {
+  return new App\Services\DashboardService(
+    $c->get('AbsenceModel'),
+    $c->get('AbsenceDayModel'),
+    $c->get('AllowanceModel'),
+    $c->get('AbsenceService'),
+    $c->get('CalendarDayModel'),
+    $c->get('HolidayModel'),
+    $c->get('RegionModel'),
+    $c->get('UserModel'),
+    $c->get('UserGroupModel'),
+    $c->get('UserOptionModel'),
+    $c->get('UserLoggedIn'),
+    $c->get('allConfig'),
+    $c->get('CONF'),
+    $c->get('LANG'),
+    null,
+    $c->get('AbsenceRequestService')
   );
 });
 
@@ -449,6 +513,10 @@ $container->set('RegionModel', function ($c) use ($CONF) {
 
 $container->set('AbsenceDayModel', function ($c) use ($CONF) {
   return new AbsenceDayModel($c->get('DbModel')->db, $CONF);
+});
+
+$container->set('AbsenceRequestModel', function ($c) use ($CONF) {
+  return new AbsenceRequestModel($c->get('DbModel')->db, $CONF);
 });
 
 $container->set('AttachmentModel', function ($c) use ($CONF) {
@@ -812,6 +880,7 @@ $router->add('regionedit', 'App\Controllers\RegionEditController');
 $router->add('regions', 'App\Controllers\RegionsController');
 $router->add('register', 'App\Controllers\RegisterController');
 $router->add('remainder', 'App\Controllers\RemainderController');
+$router->add('requests', 'App\Controllers\RequestsController');
 $router->add('roleedit', 'App\Controllers\RoleEditController');
 $router->add('roles', 'App\Controllers\RolesController');
 $router->add('setup2fa', 'App\Controllers\Setup2faController');

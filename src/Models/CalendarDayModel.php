@@ -234,6 +234,34 @@ class CalendarDayModel
 
   //---------------------------------------------------------------------------
   /**
+   * Gets the holiday overrides of a region within a bounded date range.
+   *
+   * Used by the dashboard, which only needs a short look-ahead window and must
+   * not read the whole (unbounded) override history of the region.
+   *
+   * @param string|int $regionId Region ID
+   * @param string     $from     First day, YYYY-MM-DD
+   * @param string     $to       Last day, YYYY-MM-DD
+   *
+   * @return array<string, int> [YYYY-MM-DD => holidayId]
+   */
+  public function getRangeOverrides(string|int $regionId, string $from, string $to): array {
+    $overrides = [];
+    $query     = $this->db->prepare(
+      "SELECT day, holiday_id FROM {$this->table} WHERE region_id = :region AND day BETWEEN :from AND :to"
+    );
+    $query->bindValue(':region', (int) $regionId, PDO::PARAM_INT);
+    $query->bindValue(':from', $from);
+    $query->bindValue(':to', $to);
+    $query->execute();
+    while ($row = $query->fetch()) {
+      $overrides[(string) $row['day']] = (int) $row['holiday_id'];
+    }
+    return $overrides;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Gets every existing holiday-override row for a region, across all months.
    *
    * Used for region-to-region merges/transfers: since the table is sparse,

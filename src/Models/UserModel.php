@@ -465,10 +465,11 @@ class UserModel
    * @param string $sort         Sort order (ASC or DESC)
    * @param bool   $archive      Whether to use archive table
    * @param bool   $includeAdmin Whether to include admin account or not
+   * @param bool|null $useOrderKey Override the sortByOrderKey config lookup (null = read it)
    *
    * @return array<int, array<string, mixed>> Array with records
    */
-  public function getAllButHidden(string $order1 = 'lastname', string $order2 = 'firstname', string $sort = 'ASC', bool $archive = false, bool $includeAdmin = false): array {
+  public function getAllButHidden(string $order1 = 'lastname', string $order2 = 'firstname', string $sort = 'ASC', bool $archive = false, bool $includeAdmin = false, ?bool $useOrderKey = null): array {
     $allowedCols = ['username', 'password', 'firstname', 'lastname', 'email', 'order_key', 'role_id', 'locked', 'hidden', 'onhold', 'verify', 'bad_logins', 'bad_logins_start', 'grace_start', 'last_pw_change', 'last_login', 'created'];
     if (!in_array($order1, $allowedCols)) {
       $order1 = 'lastname';
@@ -481,7 +482,7 @@ class UserModel
       $sort = 'ASC';
     }
 
-    if ($this->useOrderKey()) {
+    if ($useOrderKey ?? $this->useOrderKey()) {
       $order1 = 'order_key';
       $order2 = 'lastname';
     }

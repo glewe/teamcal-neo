@@ -24,6 +24,16 @@ class HomeController extends BaseController
    * @return void
    */
   public function execute(): void {
-    $this->render('home');
+    // Anonymous visitors keep the welcome-only page. Logged-in users get the
+    // dashboard; a failure in the service surfaces like any other page error.
+    if (!$this->isLoggedIn()) {
+      $this->render('home');
+      return;
+    }
+
+    $this->render('home', [
+      'dashboard'  => $this->dashboardService->build(),
+      'chartJsUrl' => 'public/addons/chart.js/' . (string) constant('CHARTJS_VER') . '/chart.umd.min.js',
+    ]);
   }
 }

@@ -281,6 +281,38 @@ class AbsenceDayModel
 
   //---------------------------------------------------------------------------
   /**
+   * Gets the absence assignments of many users for an arbitrary date range,
+   * as [userId => ['Y-m-d' => absenceId]] with one query per 500 users. The
+   * sparse range form of getMonthMap()/getMonthMaps(): days without an
+   * assignment have no key. Used by the home dashboard, whose windows do not
+   * align with month boundaries.
+   *
+   * @param array<int, int> $userIds Users (tcneo_users.id)
+   * @param string          $start   Range start (YYYYMMDD or YYYY-MM-DD)
+   * @param string          $end     Range end (YYYYMMDD or YYYY-MM-DD)
+   *
+   * @return array<int, array<string, int>> [userId => ['Y-m-d' => absenceId]]
+   */
+  public function getRangeMaps(array $userIds, string $start, string $end): array {
+    $start   = self::ymdToDate($start);
+    $end     = self::ymdToDate($end);
+    $userIds = array_values(array_unique(array_map('intval', $userIds)));
+    $maps    = array_fill_keys($userIds, []);
+    foreach (array_chunk($userIds, 500) as $chunk) {
+      $query = $this->db->prepare(
+        'SELECT user_id, day, absence_id FROM ' . $this->table
+        . ' WHERE user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND day BETWEEN ? AND ?'
+      );
+      $query->execute([...$chunk, $start, $end]);
+      while ($row = $query->fetch()) {
+        $maps[(int) $row['user_id']][(string) $row['day']] = (int) $row['absence_id'];
+      }
+    }
+    return $maps;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Counts the absence days of many users in a date range with one query per
    * 500 users, as [userId => [absenceId => count]]. On the application
    * connection the result is also kept in the request cache, so that
@@ -319,6 +351,104 @@ class AbsenceDayModel
     }
     $all = array_replace(array_fill_keys($userIds, []), $cached, $counts);
     return array_intersect_key($all, array_flip($userIds));
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Counts absence days per calendar month for many users with one query per
+   * 500 users.
+   *
+   * @param array<int, int> $userIds        Users (tcneo_users.id)
+   * @param string          $year           Year (YYYY)
+   * @param array<int, int> $absenceIds     Only these absence types; empty means all
+   * @param bool            $excludePresent Exclude types that count as present
+   *
+   * @return array<int, int> [month (1-12) => count]
+   */
+  public function countMonthly(array $userIds, string $year, array $absenceIds = [], bool $excludePresent = false): array {
+    $start      = self::toDate($year, 1, 1);
+    $end        = self::toDate($year, 12, 31);
+    $userIds    = array_values(array_unique(array_map('intval', $userIds)));
+    $absenceIds = array_values(array_unique(array_map('intval', $absenceIds)));
+    $counts     = array_fill(1, 12, 0);
+    foreach (array_chunk($userIds, 500) as $chunk) {
+      $sql = 'SELECT MONTH(t.day) AS month, COUNT(*) AS cnt FROM ' . $this->table . ' t';
+      if ($excludePresent) {
+        $sql .= ' INNER JOIN ' . $this->absencesTable . ' a ON a.id = t.absence_id AND a.counts_as_present = 0';
+      }
+      $sql   .= ' WHERE t.user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND t.day BETWEEN ? AND ?';
+      $params = [...$chunk, $start, $end];
+      if ($absenceIds !== []) {
+        $sql   .= ' AND t.absence_id IN (' . implode(',', array_fill(0, count($absenceIds), '?')) . ')';
+        $params = [...$params, ...$absenceIds];
+      }
+      $sql  .= ' GROUP BY MONTH(t.day)';
+      $query = $this->db->prepare($sql);
+      $query->execute($params);
+      while ($row = $query->fetch()) {
+        $counts[(int) $row['month']] += (int) $row['cnt'];
+      }
+    }
+    return $counts;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Monthly absence days for the dashboard trend plus the viewer's whole-year
+   * per-type counts, in one UNION query (one statement per 500 users).
+   *
+   * The team part excludes types that count as present; the viewer part keeps
+   * every type so the allowance summary can use the seeded count cache.
+   *
+   * @param array<int, int> $userIds  Users in dashboard scope
+   * @param int             $viewerId Logged-in user
+   * @param string          $year     Year (YYYY)
+   *
+   * @return array{months: array<int, int>, viewerTypes: array<int, int>}
+   */
+  public function countTrends(array $userIds, int $viewerId, string $year): array {
+    $start   = self::toDate($year, 1, 1);
+    $end     = self::toDate($year, 12, 31);
+    $userIds = array_values(array_unique(array_map('intval', $userIds)));
+    $parts   = [];
+    $params  = [];
+    foreach (array_chunk($userIds, 500) as $chunk) {
+      $parts[] = 'SELECT MONTH(t.day) AS month, 0 AS absence_id, COUNT(*) AS cnt FROM ' . $this->table . ' t'
+        . ' INNER JOIN ' . $this->absencesTable . ' a ON a.id = t.absence_id AND a.counts_as_present = 0'
+        . ' WHERE t.user_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ') AND t.day BETWEEN ? AND ?'
+        . ' GROUP BY MONTH(t.day)';
+      $params  = [...$params, ...$chunk, $start, $end];
+    }
+    if ($viewerId > 0) {
+      $parts[] = 'SELECT 0 AS month, t.absence_id, COUNT(*) AS cnt FROM ' . $this->table . ' t'
+        . ' WHERE t.user_id = ? AND t.day BETWEEN ? AND ? GROUP BY t.absence_id';
+      $params  = [...$params, $viewerId, $start, $end];
+    }
+    $months      = array_fill(1, 12, 0);
+    $viewerTypes = [];
+    if ($parts !== []) {
+      $query = $this->db->prepare(implode(' UNION ALL ', $parts));
+      $query->execute($params);
+      while ($row = $query->fetch()) {
+        $month = (int) $row['month'];
+        if ($month > 0) {
+          $months[$month] += (int) $row['cnt'];
+        }
+        else {
+          $viewerTypes[(int) $row['absence_id']] = (int) $row['cnt'];
+        }
+      }
+    }
+    if ($viewerId > 0 && $this->db instanceof \App\Core\AppPdo) {
+      // Seed the whole-year cache countByUser()/countAbsence() use for the
+      // viewer. The team trend read cannot provide the per-type detail the
+      // allowance summary needs, so the viewer is counted in the same UNION.
+      $key          = $this->countCacheKey($start, $end);
+      $cached       = (array) $this->db->cache->get($key, []);
+      $cached[$viewerId] = $viewerTypes;
+      $this->db->cache->set($key, $cached);
+    }
+    return ['months' => $months, 'viewerTypes' => $viewerTypes];
   }
 
   //---------------------------------------------------------------------------

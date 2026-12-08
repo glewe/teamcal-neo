@@ -32,7 +32,6 @@ final class MailCatalog
    *            value of that name
    */
   public const EMAILS = [
-    'absence_approval'             => ['subject' => 'absence_approval', 'values' => ['fullname', 'username', 'absences'], 'button' => ['label' => 'open_app', 'query' => ['action' => 'home']]],
     'absence_changed'              => ['subject' => 'absence_changed', 'values' => ['absname'], 'button' => null],
     'absence_created'              => ['subject' => 'absence_created', 'values' => ['absname'], 'button' => null],
     'absence_deleted'              => ['subject' => 'absence_deleted', 'values' => ['absname'], 'button' => null],
@@ -43,6 +42,9 @@ final class MailCatalog
     'holiday_created'              => ['subject' => 'holiday_created', 'values' => ['holname', 'holdesc'], 'button' => null],
     'holiday_deleted'              => ['subject' => 'holiday_deleted', 'values' => ['holname', 'holdesc'], 'button' => null],
     'month_changed'                => ['subject' => 'month_changed', 'values' => ['year', 'month', 'region'], 'button' => null],
+    'request_approved'             => ['subject' => 'request_approved', 'values' => ['absname', 'period', 'kind', 'decider', 'reason'], 'button' => ['label' => 'open_requests', 'query' => ['action' => 'requests', 'tab' => 'mine']]],
+    'request_declined'             => ['subject' => 'request_declined', 'values' => ['absname', 'period', 'kind', 'decider', 'reason'], 'button' => ['label' => 'open_requests', 'query' => ['action' => 'requests', 'tab' => 'mine']]],
+    'request_submitted'            => ['subject' => 'request_submitted', 'values' => ['fullname', 'username', 'absname', 'period', 'days', 'kind', 'note'], 'button' => ['label' => 'open_requests', 'query' => ['action' => 'requests', 'tab' => 'pending']]],
     'role_changed'                 => ['subject' => 'role_changed', 'values' => ['rolename', 'roledesc'], 'button' => null],
     'role_created'                 => ['subject' => 'role_created', 'values' => ['rolename', 'roledesc'], 'button' => null],
     'role_deleted'                 => ['subject' => 'role_deleted', 'values' => ['rolename', 'roledesc'], 'button' => null],

@@ -2,8 +2,59 @@
 $releases = [
   //---------------------------------------------------------------------------
   [
+    'version' => '6.3.0',
+    'date' => '2026-12-08',
+    'info' => 'Feature release: approval workflow with requests, and separate permissions for the administration areas. Upgrading from 6.2.x comes with a small database update script (see doc/UPGRADEINFO.md). Absence types with "approval required" no longer write the days directly, and existing admin grants are copied to the new permissions.',
+    'bugfixes' => [
+      [ 'summary' => 'Fix deleting an absence type failing with a database error while requests use it', 'issue' => '' ],
+      [ 'summary' => 'Fix the approval check of the calendar editor stopping after the first day that reached a threshold, so later days were written without approval', 'issue' => '' ],
+      [ 'summary' => 'Fix changes to absence types not being written to the log; the log type Absence now has its own settings on the Log page', 'issue' => '' ],
+      [ 'summary' => 'Fix the user list of the calendar editor missing the members of managed groups for users who may edit only those', 'issue' => '' ],
+    ],
+    'features' => [
+      [ 'summary' => 'Approval workflow: for absence types with "approval required" the calendar editor files a request per date range instead of writing the days. The days enter the calendar when a manager approves', 'issue' => '' ],
+      [ 'summary' => 'New Requests page with the tabs Pending, History and My requests, filters by group, user, type, status and period, approve and decline with reasons (mandatory when declining) and bulk actions', 'issue' => '' ],
+      [ 'summary' => 'Any manager of the groups of a user may decide a request, the first decision wins; users without a manager are decided by the administrators; a manager without a co-manager approves their own requests', 'issue' => '' ],
+      [ 'summary' => 'Cancelling an approved absence of an approval type is a cancellation request; a requester can withdraw an open request or withdraw it and file it again', 'issue' => '' ],
+      [ 'summary' => 'Open requests show hatched in the calendar and the calendar editor (open cancellations crossed out in the editor) and are counted as pending in the allowance (Remainder, profile, absence summary) and in the coverage checks', 'issue' => '' ],
+      [ 'summary' => 'New absence type option "Pending requests count toward coverage"', 'issue' => '' ],
+      [ 'summary' => 'Coverage warnings per request on the Pending tab (maximum absent, minimum present); they never block a decision', 'issue' => '' ],
+      [ 'summary' => 'Sidebar badge with the number of open requests, and a pending approvals tile on the home dashboard that reads the new requests', 'issue' => '' ],
+      [ 'summary' => 'Emails for a filed request (to the approvers), an approved request and a declined request (to the requester, with the reason) in English, German, Spanish and French', 'issue' => '' ],
+      [ 'summary' => 'Log entries (log type Absence) for requested, approved, declined and cancelled requests', 'issue' => '' ],
+      [ 'summary' => 'New permissions requestsview, requestsmanage and requestsall', 'issue' => '' ],
+      [ 'summary' => 'Split the Administration permission into Configuration, Users, Database, Log, Permissions, PHP Info and Allowances; Administration (All) remains as the umbrella', 'issue' => '' ],
+    ],
+    'improvements' => [
+      [ 'summary' => 'Copy every existing admin grant to the seven new administration permissions on upgrade, so no role loses access', 'issue' => '' ],
+      [ 'summary' => 'Grant least-privilege administration, for example user management without database maintenance, the log or permission editing', 'issue' => '' ],
+      [ 'summary' => 'Entries that managers make directly in a calendar of an approval type leave an approved request "entered directly" for the history', 'issue' => '' ],
+      [ 'summary' => 'Requests are deleted with their user and with "delete data before / all" of the database maintenance', 'issue' => '' ],
+      [ 'summary' => 'Ask for confirmation when an absence type is created or saved without any group', 'issue' => '' ],
+    ],
+    'removals' => [
+      [ 'summary' => 'The "not approved" daynote and the email to managers that asked them to edit the calendar of the user. Entries made before the upgrade are not converted and keep their daynote', 'issue' => '' ],
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
+    'version' => '6.2.1',
+    'date' => '2026-12-06',
+    'info' => 'Feature release: new home dashboard. Upgrading from 6.2.0 requires no database changes.',
+    'bugfixes' => [
+    ],
+    'features' => [
+      [ 'summary' => "New home dashboard with Who's out, pending approvals, upcoming holidays, allowances, monthly absence trends and KPI tiles", 'issue' => '' ],
+    ],
+    'improvements' => [
+    ],
+    'removals' => [
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
     'version' => '6.2.0',
-    'date' => '2026-12-xx',
+    'date' => '2026-12-05',
     'info' => 'Feature release: new page layout and new email design. Upgrading from 6.1.x comes with a small database update script (see doc/UPGRADEINFO.md).',
     'bugfixes' => [
       [ 'summary' => 'Fix the calendar view keeping the last stored calendar width in wide mode', 'issue' => '' ],

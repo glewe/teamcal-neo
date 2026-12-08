@@ -15,6 +15,8 @@ if (!defined('VALID_ROOT')) {
 $LANG['cal_title'] = 'Calendar %s-%s (Region: %s)';
 $LANG['cal_tt_absent'] = 'Absent';
 $LANG['cal_tt_anotherabsence'] = 'Another absence';
+$LANG['cal_tt_pending'] = '%1% (waiting for approval)';
+$LANG['cal_tt_pending_cancel'] = '%1% (cancellation waiting for approval)';
 $LANG['cal_tt_backward'] = 'Go back one month...';
 $LANG['cal_tt_clicktoedit'] = 'Click to edit...';
 $LANG['cal_tt_forward'] = 'Go forward one month...';
@@ -66,6 +68,7 @@ $LANG['caledit_alert_update_all'] = 'All absences were accepted and the calendar
 $LANG['caledit_alert_update_group'] = 'The group absences were set for all users of the group.';
 $LANG['caledit_alert_update_group_cleared'] = 'The group absences were cleared for all users of the group.';
 $LANG['caledit_alert_update_partial'] = 'Some absences were not accepted because they violate restrictions set by the management. The following requests were declined:';
+$LANG['caledit_alert_update_requested'] = '%1% request(s) for approval submitted. Your manager decides about them; the days appear in the calendar when they are approved.';
 $LANG['caledit_alert_update_none'] = 'The absences were not accepted because the requested absences violate restrictions set up by the management. The calendar was not updated.';
 $LANG['caledit_clearAbsence'] = 'Clear';
 $LANG['caledit_clearAbsences'] = 'Clear Absences';

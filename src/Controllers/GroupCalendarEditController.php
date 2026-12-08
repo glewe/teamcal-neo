@@ -256,7 +256,8 @@ class GroupCalendarEditController extends BaseController
 
           $groupmembers = $this->userGroupModel->getAllForGroup((string) $calgroup);
           foreach ($groupmembers as $member) {
-            $memberMap = $this->absenceDayModel->getMonthMap($member['username'], $viewData['year'], $viewData['month']);
+            $memberMap    = $this->absenceDayModel->getMonthMap($member['username'], $viewData['year'], $viewData['month']);
+            $memberBefore = $memberMap;
             foreach ($requestedAbsences as $key => $val) {
               if ($memberMap[$key]) {
                 if (!isset($_POST['chk_keepExisting'])) {
@@ -268,6 +269,8 @@ class GroupCalendarEditController extends BaseController
               }
             }
             $this->absenceDayModel->setMonthMap($member['username'], $viewData['year'], $viewData['month'], $memberMap);
+            // Group editors enter directly: types that need approval leave an approved request (history)
+            $this->absenceRequestService->recordDirectEntries($member['username'], $this->userLoggedIn->username, $viewData['year'], $viewData['month'], $memberBefore, $memberMap);
           }
 
           $this->logModel->logEvent("logUser", $this->userLoggedIn->username, "log_cal_grp_tpl_chg", $this->groupModel->name . ": " . $viewData['year'] . $viewData['month']);

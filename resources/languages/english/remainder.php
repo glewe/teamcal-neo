@@ -17,4 +17,5 @@ $LANG['rem_legend'] = 'Legend';
 $LANG['rem_legend_taken'] = 'Taken';
 $LANG['rem_legend_allowance'] = 'Allowance';
 $LANG['rem_legend_remainder'] = 'Remainder';
+$LANG['rem_legend_pending'] = 'Pending';
 $LANG['rem_year_comment'] = 'Select the year for this summary.';

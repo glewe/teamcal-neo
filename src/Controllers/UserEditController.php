@@ -349,7 +349,8 @@ class UserEditController extends BaseController
         $taken = $this->absenceService->countAbsence($viewData['profile'], (string) $abs['id'], $countFrom, $countTo, false, false);
       }
 
-      $remainder         = $allowance + $carryover - ($taken * $abs['factor']);
+      $pending           = $abs['counts_as_present'] ? 0.0 : $this->absenceRequestService->pendingDays($viewData['profile'], (int) $abs['id'], date('Y'));
+      $remainder         = $allowance + $carryover - ($taken * $abs['factor']) - $pending;
       $viewData['abs'][] = [
         'id'         => $abs['id'],
         'name'       => $abs['name'],
@@ -360,6 +361,7 @@ class UserEditController extends BaseController
         'gallowance' => $abs['allowance'],
         'carryover'  => $carryover,
         'taken'      => $taken,
+        'pending'    => $pending,
         'factor'     => $abs['factor'],
         'remainder'  => $remainder
       ];

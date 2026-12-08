@@ -7,6 +7,7 @@ use App\Helpers\ColorScheme;
 use App\Models\AbsenceDayModel;
 use App\Models\AbsenceGroupModel;
 use App\Models\AbsenceModel;
+use App\Models\AbsenceRequestModel;
 use App\Models\AllowanceModel;
 use App\Models\AttachmentModel;
 use App\Models\ConfigModel;
@@ -27,8 +28,11 @@ use App\Models\UserGroupModel;
 use App\Models\UserMessageModel;
 use App\Models\UserModel;
 use App\Models\UserOptionModel;
+use App\Services\AbsenceRequestService;
 use App\Services\AbsenceService;
+use App\Services\ApprovalService;
 use App\Services\CalendarMonthBuilderService;
+use App\Services\DashboardService;
 use App\Services\UserService;
 
 /**
@@ -46,6 +50,7 @@ use App\Services\UserService;
  * @property AbsenceDayModel $absenceDayModel
  * @property AbsenceGroupModel $absenceGroupModel
  * @property AbsenceModel $absenceModel
+ * @property AbsenceRequestModel $absenceRequestModel
  * @property AllowanceModel $allowanceModel
  * @property AttachmentModel $attachmentModel
  * @property AvatarModel $avatarModel
@@ -68,8 +73,11 @@ use App\Services\UserService;
  * @property UserModel $userModel
  * @property UserModel $userLoggedIn
  * @property UserOptionModel $userOptionModel
+ * @property AbsenceRequestService $absenceRequestService
  * @property AbsenceService $absenceService
+ * @property ApprovalService $approvalService
  * @property CalendarMonthBuilderService $calendarMonthBuilderService
+ * @property DashboardService $dashboardService
  * @property UserService $userService
  *
  * @property array<string, mixed>  $alertData
@@ -102,10 +110,14 @@ abstract class BaseController
    * @var array<string, string>
    */
   private const DEPENDENCY_MAP = [
+    'absenceRequestService'       => 'AbsenceRequestService',
     'absenceService'              => 'AbsenceService',
+    'approvalService'             => 'ApprovalService',
     'calendarMonthBuilderService' => 'CalendarMonthBuilderService',
+    'dashboardService'            => 'DashboardService',
     'userService'                 => 'UserService',
     'absenceModel'                => 'AbsenceModel',
+    'absenceRequestModel'         => 'AbsenceRequestModel',
     'absenceDayModel'             => 'AbsenceDayModel',
     'absenceGroupModel'           => 'AbsenceGroupModel',
     'allowanceModel'              => 'AllowanceModel',
@@ -288,6 +300,7 @@ abstract class BaseController
       $data['language']        = $language;
       $data['session']         = ['query_string' => $_SERVER['QUERY_STRING'] ?? ''];
       $data['csrf_token']      = $_SESSION['csrf_token'] ?? '';
+      $data['pendingRequests'] = $this->pendingRequestCount($username);
 
       $this->view->getTwig()->addGlobal('LANG', $data['LANG']);
 
@@ -297,6 +310,23 @@ abstract class BaseController
 
     // Handle missing view error
     echo "View not found: " . $view;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * The number of open absence requests the logged-in user may decide, for the
+   * badge of the Requests entry in the sidebar. 0 for everybody else, without a
+   * query (the permissions are already loaded).
+   *
+   * @param string $username Username of the logged-in user
+   *
+   * @return int
+   */
+  private function pendingRequestCount(string $username): int {
+    if ($username === '' || !(isAllowed('requestsmanage') || isAllowed('requestsall'))) {
+      return 0;
+    }
+    return $this->absenceRequestService->pendingCount($username);
   }
 
   //---------------------------------------------------------------------------

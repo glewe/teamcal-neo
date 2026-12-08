@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
+class ComposerStaticInita1bb706dc02af0753880c89c6201af3a
 {
     public static $files = array (
         '320cde22f66dd4f5d3fd621d3e88b98f' => __DIR__ . '/..' . '/symfony/polyfill-ctype/bootstrap.php',
@@ -164,6 +164,7 @@ class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
         'App\\Controllers\\RegionsController' => __DIR__ . '/../..' . '/src/Controllers/RegionsController.php',
         'App\\Controllers\\RegisterController' => __DIR__ . '/../..' . '/src/Controllers/RegisterController.php',
         'App\\Controllers\\RemainderController' => __DIR__ . '/../..' . '/src/Controllers/RemainderController.php',
+        'App\\Controllers\\RequestsController' => __DIR__ . '/../..' . '/src/Controllers/RequestsController.php',
         'App\\Controllers\\RoleEditController' => __DIR__ . '/../..' . '/src/Controllers/RoleEditController.php',
         'App\\Controllers\\RolesController' => __DIR__ . '/../..' . '/src/Controllers/RolesController.php',
         'App\\Controllers\\Setup2faController' => __DIR__ . '/../..' . '/src/Controllers/Setup2faController.php',
@@ -196,6 +197,7 @@ class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
         'App\\Models\\AbsenceDayModel' => __DIR__ . '/../..' . '/src/Models/AbsenceDayModel.php',
         'App\\Models\\AbsenceGroupModel' => __DIR__ . '/../..' . '/src/Models/AbsenceGroupModel.php',
         'App\\Models\\AbsenceModel' => __DIR__ . '/../..' . '/src/Models/AbsenceModel.php',
+        'App\\Models\\AbsenceRequestModel' => __DIR__ . '/../..' . '/src/Models/AbsenceRequestModel.php',
         'App\\Models\\AllowanceModel' => __DIR__ . '/../..' . '/src/Models/AllowanceModel.php',
         'App\\Models\\AttachmentModel' => __DIR__ . '/../..' . '/src/Models/AttachmentModel.php',
         'App\\Models\\AvatarModel' => __DIR__ . '/../..' . '/src/Models/AvatarModel.php',
@@ -222,14 +224,19 @@ class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
         'App\\Models\\UserMessageModel' => __DIR__ . '/../..' . '/src/Models/UserMessageModel.php',
         'App\\Models\\UserModel' => __DIR__ . '/../..' . '/src/Models/UserModel.php',
         'App\\Models\\UserOptionModel' => __DIR__ . '/../..' . '/src/Models/UserOptionModel.php',
+        'App\\Services\\AbsenceRequestNotifier' => __DIR__ . '/../..' . '/src/Services/AbsenceRequestNotifier.php',
+        'App\\Services\\AbsenceRequestService' => __DIR__ . '/../..' . '/src/Services/AbsenceRequestService.php',
         'App\\Services\\AbsenceService' => __DIR__ . '/../..' . '/src/Services/AbsenceService.php',
+        'App\\Services\\ApprovalService' => __DIR__ . '/../..' . '/src/Services/ApprovalService.php',
         'App\\Services\\CalendarMonthBuilderService' => __DIR__ . '/../..' . '/src/Services/CalendarMonthBuilderService.php',
         'App\\Services\\CaptchaService' => __DIR__ . '/../..' . '/src/Services/CaptchaService.php',
+        'App\\Services\\DashboardService' => __DIR__ . '/../..' . '/src/Services/DashboardService.php',
         'App\\Services\\LdapService' => __DIR__ . '/../..' . '/src/Services/LdapService.php',
         'App\\Services\\LegacyImportService' => __DIR__ . '/../..' . '/src/Services/LegacyImportService.php',
         'App\\Services\\MailCatalog' => __DIR__ . '/../..' . '/src/Services/MailCatalog.php',
         'App\\Services\\MailRenderer' => __DIR__ . '/../..' . '/src/Services/MailRenderer.php',
         'App\\Services\\PasswordTokenService' => __DIR__ . '/../..' . '/src/Services/PasswordTokenService.php',
+        'App\\Services\\PermissionRules' => __DIR__ . '/../..' . '/src/Services/PermissionRules.php',
         'App\\Services\\UserService' => __DIR__ . '/../..' . '/src/Services/UserService.php',
         'Attribute' => __DIR__ . '/..' . '/symfony/polyfill-php80/Resources/stubs/Attribute.php',
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
@@ -1187,10 +1194,10 @@ class ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInit8ad6ab6ad5538b194328c9e8062ae421::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita1bb706dc02af0753880c89c6201af3a::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita1bb706dc02af0753880c89c6201af3a::$prefixDirsPsr4;
+            $loader->prefixesPsr0 = ComposerStaticInita1bb706dc02af0753880c89c6201af3a::$prefixesPsr0;
+            $loader->classMap = ComposerStaticInita1bb706dc02af0753880c89c6201af3a::$classMap;
 
         }, null, ClassLoader::class);
     }

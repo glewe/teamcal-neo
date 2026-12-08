@@ -10,6 +10,9 @@ the active entry.
     <a href="{{ entry.url }}" class="sidebar-link{{ entry.key == active ? ' active' }}" title="{{ entry.label }}" data-sidebar-key="{{ entry.key }}"{% if entry.key == active %} aria-current="page"{% endif %}>
       <i class="{{ entry.icon }}" aria-hidden="true"></i>
       <span class="sidebar-text">{{ entry.label }}</span>
+      {% if entry.badge|default(0) > 0 %}
+        <span class="badge rounded-pill text-bg-danger sidebar-badge" title="{{ entry.badge }}">{{ entry.badge }}</span>
+      {% endif %}
     </a>
   </li>
 {% endmacro %}
@@ -54,6 +57,9 @@ the active entry.
 {% endif %}
 {% if isAllowed(CONF.controllers.remainder.permission) %}
   {% set viewItems = viewItems|merge([{ key: 'remainder', url: 'index.php?action=' ~ CONF.controllers.remainder.name, icon: CONF.controllers.remainder.faIcon, label: LANG.mnu_view_remainder }]) %}
+{% endif %}
+{% if isAllowed(CONF.controllers.requests.permission) %}
+  {% set viewItems = viewItems|merge([{ key: 'requests', url: 'index.php?action=' ~ CONF.controllers.requests.name, icon: CONF.controllers.requests.faIcon, label: LANG.mnu_view_requests, badge: pendingRequests|default(0) }]) %}
 {% endif %}
 {% if isAllowed(CONF.controllers.messages.permission) and configModel.read('activateMessages') %}
   {% set viewItems = viewItems|merge([{ key: 'messages', url: 'index.php?action=' ~ CONF.controllers.messages.name, icon: CONF.controllers.messages.faIcon, label: LANG.mnu_view_messages }]) %}

@@ -15,6 +15,8 @@ if (!defined('VALID_ROOT')) {
 $LANG['cal_title'] = 'Calendario %s-%s (Región: %s)';
 $LANG['cal_tt_absent'] = 'Ausente';
 $LANG['cal_tt_anotherabsence'] = 'Otra ausencia';
+$LANG['cal_tt_pending'] = '%1% (a la espera de aprobación)';
+$LANG['cal_tt_pending_cancel'] = '%1% (cancelación a la espera de aprobación)';
 $LANG['cal_tt_backward'] = 'Retroceder un mes...';
 $LANG['cal_tt_clicktoedit'] = 'Clic para editar...';
 $LANG['cal_tt_forward'] = 'Avanzar un mes...';
@@ -66,6 +68,7 @@ $LANG['caledit_alert_update_all'] = 'Todas las ausencias fueron aceptadas y el c
 $LANG['caledit_alert_update_group'] = 'Las ausencias de grupo se establecieron para todos los usuarios del grupo.';
 $LANG['caledit_alert_update_group_cleared'] = 'Las ausencias de grupo fueron borradas para todos los usuarios del grupo.';
 $LANG['caledit_alert_update_partial'] = 'Algunas ausencias no fueron aceptadas porque violan las restricciones establecidas por la dirección. Las siguientes solicitudes fueron rechazadas:';
+$LANG['caledit_alert_update_requested'] = 'Se han enviado %1% solicitud(es) de aprobación. Su responsable decide sobre ellas; los días aparecerán en el calendario cuando se aprueben.';
 $LANG['caledit_alert_update_none'] = 'Las ausencias no fueron aceptadas porque las ausencias solicitadas violan las restricciones establecidas por la dirección. El calendario no se actualizó.';
 $LANG['caledit_clearAbsence'] = 'Borrar';
 $LANG['caledit_clearAbsences'] = 'Borrar Ausencias';

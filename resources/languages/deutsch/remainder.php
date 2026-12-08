@@ -17,4 +17,5 @@ $LANG['rem_legend'] = 'Legende';
 $LANG['rem_legend_taken'] = 'Genommen';
 $LANG['rem_legend_allowance'] = 'Erlaubt';
 $LANG['rem_legend_remainder'] = 'Verbleibend';
+$LANG['rem_legend_pending'] = 'Offen';
 $LANG['rem_year_comment'] = 'Wähle, das Jahr f&uml;r die übersicht.';

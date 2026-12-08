@@ -1,29 +1,773 @@
 {% extends 'layout.twig' %}
 
 {% block content %}
-  <div class="container content">
-    <div class="col-lg-12">
+  {# Logged-in dashboard: the full content width regardless of the saved width
+     preference (no .container here, so public/js/width-modes.js leaves it
+     alone). The public welcome page keeps the original .container width and
+     fills the available height through .dashboard-page--public. #}
+  <div class="{{ userData.isLoggedIn ? 'content dashboard-page' : 'container content dashboard-page dashboard-page--public' }}">
 
-      {# Note: alert rendering is handled in header/layout usually, but home.php had it explicitly #}
-      {# BaseController captures alertData from container. #}
-        {% if alertData and (configModel.read('showAlerts') != 'none') %}
-          {% if (configModel.read('showAlerts') == 'all') or (configModel.read('showAlerts') == 'warnings' and (alertData.type == 'warning' or alertData.type == 'danger')) %}
+    {% if alertData and (configModel.read('showAlerts') != 'none') %}
+      {% if (configModel.read('showAlerts') == 'all') or (configModel.read('showAlerts') == 'warnings' and (alertData.type == 'warning' or alertData.type == 'danger')) %}
         {{ alertHtml|raw }}
       {% endif %}
-      {% endif %}
+    {% endif %}
 
-        <div class="card text-{{ CONF.controllers[controller].panelColor }}"> {% if configModel.read('pageHelp') %}
-          {% set pageHelp = '<a href="' ~ CONF.controllers[controller].docurl ~ '" target="_blank" class="float-end" style="color:inherit;"><i class="bi bi-question-circle-fill bi-lg"></i></a>' %}
-        {% endif %}
+    {% set welcomeText = configModel.read('welcomeText') %}
+    {% if configModel.read('pageHelp') %}
+      {% set pageHelp = '<a href="' ~ CONF.controllers[controller].docurl ~ '" target="_blank" class="float-end" style="color:inherit;"><i class="bi bi-question-circle-fill bi-lg"></i></a>' %}
+    {% else %}
+      {% set pageHelp = '' %}
+    {% endif %}
 
+    {# Welcome card, or a compact heading once the welcome text is removed #}
+    {% if welcomeText is not empty or not userData.isLoggedIn %}
+      <div class="card dashboard-card dashboard-welcome-card text-{{ CONF.controllers[controller].panelColor }} mb-3">
         <div class="card-header">
-          <i class="{{ CONF.controllers[controller].faIcon }} fa-lg me-3"></i>
-          {{ LANG.home_title }}{{ pageHelp|raw }}</div>
+          <h1 class="h6 mb-0">
+            <i class="{{ CONF.controllers[controller].faIcon }} fa-lg me-3"></i>
+            {{ LANG.home_title }}{{ pageHelp|raw }}
+          </h1>
+        </div>
         <div class="card-body">
-          {{ configModel.read('welcomeText')|raw }}
+          {% if welcomeText is not empty %}
+            <div class="dashboard-welcome" tabindex="0" role="region" aria-label="{{ LANG.home_title }}">
+              {{ welcomeText|raw }}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <h1 class="h3 mb-3">
+        <i class="{{ CONF.controllers[controller].faIcon }} me-2"></i>
+        {{ LANG.home_title }}{{ pageHelp|raw }}
+      </h1>
+    {% endif %}
+
+    {% if userData.isLoggedIn and dashboard is defined and dashboard %}
+      {# ------------------------------------------------------------------
+         Small figures for the tiles and the sparkline. The service ships the
+         authoritative totals, with local fallbacks for hand-built payloads.
+         ------------------------------------------------------------------ #}
+      {% set todayOut = 0 %}
+      {% set sparkValues = dashboard.charts.whoIsOut.values|default([]) %}
+      {% set sparkLabels = dashboard.charts.whoIsOut.labels|default([]) %}
+      {% set sparkWeekend = dashboard.charts.whoIsOut.weekend|default([]) %}
+      {% set sparkHoliday = dashboard.charts.whoIsOut.holiday|default([]) %}
+      {% set outMax = 1 %}
+      {% for day in dashboard.whoIsOut.days %}
+        {% if day.isToday %}{% set todayOut = day.total %}{% endif %}
+      {% endfor %}
+      {% for value in sparkValues %}
+        {% if value > outMax %}{% set outMax = value %}{% endif %}
+      {% endfor %}
+      {% set allowanceTaken = dashboard.allowances.totals.taken|default(0) %}
+      {% set allowanceRemaining = dashboard.allowances.totals.remaining|default(0) %}
+      {% set allowanceFinite = dashboard.allowances.totals.finite|default(0) %}
+      {% set nextHoliday = dashboard.holidays.items|first %}
+      {% set hasWhoIsOut = dashboard.whoIsOut.days is not empty %}
+      {% set hasApprovals = dashboard.approvals.items is not empty %}
+
+      {# Chart.js reads this payload; the lists below stay the accessible,
+         no-JavaScript equivalent. #}
+      <div id="dashboard-charts" class="d-none" data-charts="{{ dashboard.charts|default({})|json_encode }}"></div>
+
+      {# ------------------------------------------------------------------
+         At-a-glance tiles
+         ------------------------------------------------------------------ #}
+      <div class="row g-3 mb-3 dashboard-kpis">
+        <div class="col-6 col-xl-3">
+          <div class="card dashboard-card dashboard-kpi dashboard-kpi--primary h-100">
+            <div class="card-body">
+              <div class="dashboard-kpi-head">
+                <div>
+                  <div class="dashboard-kpi-label">{{ LANG.dashboard_kpi_out_today|default('Out today') }}</div>
+                  <div class="dashboard-kpi-value">{{ todayOut }}</div>
+                  <div class="dashboard-kpi-meta">{{ LANG.dashboard_today }}</div>
+                </div>
+                <span class="dashboard-kpi-icon">
+                  <i class="bi bi-people-fill"></i>
+                </span>
+              </div>
+              {% if sparkValues is not empty %}
+                <div class="dashboard-spark" role="group" aria-label="{{ LANG.dashboard_spark_hint|default(LANG.dashboard_who_is_out) }}">
+                  {% for value in sparkValues %}
+                    {% set sparkDate = sparkLabels[loop.index0]|default('') %}
+                    {% set sparkCount = (LANG.dashboard_spark_out_total|default('%s out'))|format(value) %}
+                    {% set sparkNote = '' %}
+                    {% if sparkHoliday[loop.index0] %}
+                      {% set sparkNote = LANG.dashboard_holiday|default('Holiday') %}
+                    {% elseif sparkWeekend[loop.index0] %}
+                      {% set sparkNote = LANG.dashboard_weekend %}
+                    {% endif %}
+                    {% set sparkContent = sparkNote ? sparkCount ~ ' · ' ~ sparkNote : sparkCount %}
+                    <span class="dashboard-spark-bar{{ sparkHoliday[loop.index0] ? ' is-holiday' : (sparkWeekend[loop.index0] ? ' is-weekend' : '') }}" style="height: {{ value > 0 ? ((value / outMax) * 100)|round : 4 }}%;" tabindex="0" role="img" aria-label="{{ sparkDate }}: {{ sparkContent }}" data-bs-toggle="popover" data-bs-title="{{ sparkDate }}" data-bs-content="{{ sparkContent }}"></span>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+          <div class="card dashboard-card dashboard-kpi dashboard-kpi--warning h-100">
+            <div class="card-body">
+              <div class="dashboard-kpi-head">
+                <div>
+                  <div class="dashboard-kpi-label">{{ LANG.dashboard_kpi_approvals|default('Approvals') }}</div>
+                  <div class="dashboard-kpi-value">{{ dashboard.approvals.total }}</div>
+                  <div class="dashboard-kpi-meta">
+                    <i class="bi bi-clock-history me-1"></i>{{ LANG.dashboard_kpi_approvals_meta|default('open requests') }}
+                  </div>
+                </div>
+                <span class="dashboard-kpi-icon">
+                  <i class="bi bi-check2-square"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+          <div class="card dashboard-card dashboard-kpi dashboard-kpi--info h-100">
+            <div class="card-body">
+              <div class="dashboard-kpi-head">
+                <div>
+                  <div class="dashboard-kpi-label">{{ LANG.dashboard_holidays }}</div>
+                  {% if nextHoliday %}
+                    <div class="dashboard-kpi-value dashboard-kpi-value--text text-truncate" title="{{ nextHoliday.name }}">{{ nextHoliday.name }}</div>
+                    <div class="dashboard-kpi-meta">
+                      {% if nextHoliday.daysUntil == 0 %}
+                        {{ LANG.dashboard_today }}
+                      {% elseif nextHoliday.daysUntil == 1 %}
+                        {{ LANG.dashboard_tomorrow }}
+                      {% else %}
+                        {{ LANG.dashboard_in_days|default('in %s days')|format(nextHoliday.daysUntil) }}
+                      {% endif %}
+                    </div>
+                  {% else %}
+                    <div class="dashboard-kpi-value">-</div>
+                    <div class="dashboard-kpi-meta">{{ LANG.dashboard_no_holidays }}</div>
+                  {% endif %}
+                </div>
+                <span class="dashboard-kpi-icon">
+                  <i class="bi bi-calendar-heart"></i>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-xl-3">
+          <div class="card dashboard-card dashboard-kpi dashboard-kpi--success h-100">
+            <div class="card-body">
+              <div class="dashboard-kpi-head">
+                <div>
+                  <div class="dashboard-kpi-label">{{ LANG.dashboard_allowances }}</div>
+                  {% if allowanceFinite > 0 %}
+                    <div class="dashboard-kpi-value">{{ allowanceRemaining|round(1) }}</div>
+                    <div class="dashboard-kpi-meta">
+                      {{ LANG.dashboard_remaining }} &middot; {{ allowanceTaken|round(1) }} {{ LANG.dashboard_taken|default('taken') }}
+                    </div>
+                  {% elseif dashboard.allowances.empty %}
+                    <div class="dashboard-kpi-value">-</div>
+                    <div class="dashboard-kpi-meta">{{ LANG.dashboard_no_allowances }}</div>
+                  {% else %}
+                    <div class="dashboard-kpi-value">&infin;</div>
+                    <div class="dashboard-kpi-meta">{{ LANG.absum_unlimited|default('Unlimited') }}</div>
+                  {% endif %}
+                </div>
+                <span class="dashboard-kpi-icon">
+                  <i class="bi bi-hourglass-split"></i>
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-    </div>
+      <div class="row g-3">
+
+        {# ------------------------------------------------------------------
+           Who is out: diagram first, then the detail list.
+           ------------------------------------------------------------------ #}
+        {% if hasWhoIsOut %}
+          <div class="col-12 col-lg-6">
+            <div class="card dashboard-card h-100">
+              <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }} d-flex justify-content-between align-items-center gap-2">
+                <h2 class="h6 mb-0">
+                  <i class="bi bi-people-fill me-2"></i>
+                  {{ LANG.dashboard_who_is_out|default("Who's out") }}
+                </h2>
+                <span class="badge rounded-pill bg-body-secondary text-body-secondary">{{ dashboard.whoIsOut.total }}</span>
+              </div>
+              <div class="card-body">
+                <div class="dashboard-chart dashboard-chart--bar">
+                  <canvas id="dashboardWhoIsOutChart" role="img" aria-label="{{ LANG.dashboard_who_is_out|default("Who's out") }}"></canvas>
+                </div>
+                <div class="dashboard-scroll mt-3">
+                  <ul class="list-unstyled mb-0">
+                    {% for day in dashboard.whoIsOut.days %}
+                      <li class="dashboard-day {{ loop.last ? '' : 'mb-3' }}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 border-bottom pb-1 mb-2">
+                          <span class="fw-semibold">
+                            {% if day.isToday %}
+                              {{ LANG.dashboard_today|default('Today') }}
+                            {% else %}
+                              {{ day.weekday }}, {{ day.date|date('d.m.') }}
+                            {% endif %}
+                          </span>
+                          <span class="d-flex flex-wrap gap-1">
+                            {% if day.isWeekend %}
+                              <span class="badge text-bg-secondary">{{ LANG.dashboard_weekend|default('Weekend') }}</span>
+                            {% endif %}
+                            {% if day.holiday %}
+                              <span class="badge text-bg-info">{{ day.holiday.name }}</span>
+                            {% endif %}
+                          </span>
+                        </div>
+                        <ul class="list-unstyled mb-0">
+                          {% for entry in day.entries %}
+                            <li class="d-flex align-items-center justify-content-between gap-3 py-1">
+                              <span class="dashboard-who-person">
+                                <span class="dashboard-avatar">
+                                  <img src="{{ constant('WEBSITE_URL') ~ constant('APP_AVATAR_DIR') ~ (entry.avatar|default('default_male.png')) }}" alt="" width="32" height="32" loading="lazy">
+                                </span>
+                                <span class="text-break">
+                                  {% if entry.profileUrl %}
+                                    <a href="{{ entry.profileUrl }}">{{ entry.name }}</a>
+                                  {% else %}
+                                    {{ entry.name }}
+                                  {% endif %}
+                                </span>
+                              </span>
+                              <span class="text-body-secondary small text-end">{{ entry.absence }}</span>
+                            </li>
+                          {% endfor %}
+                        </ul>
+                        {% if day.more > 0 %}
+                          <p class="small text-body-secondary mb-0 mt-1">
+                            {{ LANG.dashboard_and_more|default('and %s more')|format(day.more) }}
+                          </p>
+                        {% endif %}
+                      </li>
+                    {% endfor %}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        {# ------------------------------------------------------------------
+           Allowances: sits beside Who is out; when that panel is empty it
+           spans the row on its own instead of leaving a gap.
+           ------------------------------------------------------------------ #}
+        <div class="col-12{{ hasWhoIsOut ? ' col-lg-6' : '' }}">
+          <div class="card dashboard-card h-100">
+            <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }}">
+              <h2 class="h6 mb-0">
+                <i class="bi bi-hourglass-split me-2"></i>
+                {{ LANG.dashboard_allowances|default('Allowances') }} {{ dashboard.allowances.year }}
+              </h2>
+            </div>
+            <div class="card-body">
+              {% if dashboard.allowances.empty %}
+                <p class="text-body-secondary mb-0">{{ LANG.dashboard_no_allowances|default('No allowances configured') }}</p>
+              {% else %}
+                {% if allowanceFinite > 0 %}
+                  <div class="dashboard-chart dashboard-chart--stacked">
+                    <canvas id="dashboardAllowanceChart" role="img" aria-label="{{ LANG.dashboard_allowances|default('Allowances') }} {{ dashboard.allowances.year }}"></canvas>
+                  </div>
+                {% endif %}
+                <div class="{{ allowanceFinite > 0 ? 'mt-3' : '' }}">
+                  {% for item in dashboard.allowances.items %}
+                    <div class="{{ loop.last ? '' : 'mb-3' }}">
+                      <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <span class="fw-semibold">
+                          <span class="d-inline-block text-center rounded me-2" style="color:#{{ item.color }};{% if not item.bgtrans %}background-color:#{{ item.bgcolor }};{% endif %}width:1.75rem;height:1.75rem;line-height:1.75rem;">
+                            {% if item.icon != 'No' %}
+                              <i class="{{ item.icon }}"></i>
+                            {% else %}
+                              {{ item.symbol }}
+                            {% endif %}
+                          </span>
+                          {{ item.name }}
+                        </span>
+                        <span class="small text-body-secondary text-end">
+                          {% if item.unlimited %}
+                            {{ LANG.absum_unlimited|default('Unlimited') }}
+                          {% else %}
+                            {{ item.remainder }} {{ LANG.dashboard_remaining|default('left') }}
+                          {% endif %}
+                        </span>
+                      </div>
+                      {% if not item.unlimited %}
+                        <div class="progress" role="progressbar" aria-label="{{ item.name }}" aria-valuenow="{{ item.usedPercent }}" aria-valuemin="0" aria-valuemax="100" aria-valuetext="{{ item.usedPercent }}% ({{ item.taken }} / {{ item.total }})">
+                          <div class="progress-bar" style="width: {{ item.usedPercent }}%;"></div>
+                        </div>
+                        <div class="small text-body-secondary d-flex justify-content-between mt-1">
+                          <span>{{ item.taken }} / {{ item.total }}</span>
+                          <span>{{ LANG.dashboard_used|default('%s%% used')|format(item.usedPercent) }}</span>
+                        </div>
+                      {% endif %}
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {# ------------------------------------------------------------------
+           Approvals: distribution by absence type plus the short list.
+           ------------------------------------------------------------------ #}
+        {% if dashboard.approvals.items is not empty %}
+          <div class="col-12 col-xl-4">
+            <div class="card dashboard-card h-100">
+              <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }}">
+                <h2 class="h6 mb-0">
+                  <i class="bi bi-check2-square me-2"></i>
+                  {{ LANG.dashboard_approvals|default('Pending approvals') }}
+                </h2>
+              </div>
+              <div class="card-body">
+                {% if dashboard.approvals.hint is not empty %}
+                  <p class="small text-body-secondary">
+                    <i class="bi bi-info-circle me-1"></i>{{ dashboard.approvals.hint }}
+                  </p>
+                {% endif %}
+                <div class="dashboard-chart dashboard-chart--doughnut">
+                  <canvas id="dashboardApprovalsChart" role="img" aria-label="{{ LANG.dashboard_approvals|default('Pending approvals') }}"></canvas>
+                </div>
+                <ul class="list-unstyled dashboard-scroll mb-0 mt-2">
+                  {% for item in dashboard.approvals.items %}
+                    <li class="py-1">
+                      <span class="dashboard-who-person">
+                        <span class="dashboard-avatar">
+                          <img src="{{ constant('WEBSITE_URL') ~ constant('APP_AVATAR_DIR') ~ (item.avatar|default('default_male.png')) }}" alt="" width="32" height="32" loading="lazy">
+                        </span>
+                        <span class="text-break">
+                          {% if item.url %}
+                            <a href="{{ item.url }}">{{ item.name }}</a>
+                          {% else %}
+                            {{ item.name }}
+                          {% endif %}
+                          <span class="d-block small text-body-secondary">
+                            {{ item.weekday }}, {{ item.date|date('d.m.Y') }}{% if item.end != item.date %} &ndash; {{ item.end|date('d.m.Y') }}{% endif %} &middot; {{ item.absence }}{% if item.kind == 'cancel' %} ({{ LANG.dashboard_cancellation|default('cancellation') }}){% endif %}
+                          </span>
+                        </span>
+                      </span>
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if dashboard.approvals.total > (dashboard.approvals.items|length) %}
+                  <p class="small text-body-secondary mb-0 mt-2">
+                    {{ LANG.dashboard_and_more|default('and %s more')|format(dashboard.approvals.total - (dashboard.approvals.items|length)) }}
+                  </p>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        {# ------------------------------------------------------------------
+           Holidays as a timeline.
+           ------------------------------------------------------------------ #}
+        <div class="col-12 col-md-6{{ hasApprovals ? ' col-xl-4' : ' col-xl-6' }}">
+          <div class="card dashboard-card h-100">
+            <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }}">
+              <h2 class="h6 mb-0">
+                <i class="bi bi-calendar-heart me-2"></i>
+                {{ LANG.dashboard_holidays|default('Upcoming holidays') }}
+              </h2>
+            </div>
+            <div class="card-body">
+              {% if dashboard.holidays.items is empty %}
+                <p class="text-body-secondary mb-0">{{ LANG.dashboard_no_holidays|default('No upcoming holidays') }}</p>
+              {% else %}
+                <ol class="dashboard-timeline mb-0">
+                  {% for holiday in dashboard.holidays.items %}
+                    <li class="dashboard-timeline-item">
+                      <div class="d-flex justify-content-between align-items-start gap-2">
+                        <span class="fw-semibold">{{ holiday.name }}</span>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis text-nowrap">
+                          {% if holiday.daysUntil == 0 %}
+                            {{ LANG.dashboard_today|default('Today') }}
+                          {% elseif holiday.daysUntil == 1 %}
+                            {{ LANG.dashboard_tomorrow|default('Tomorrow') }}
+                          {% else %}
+                            {{ LANG.dashboard_in_days|default('in %s days')|format(holiday.daysUntil) }}
+                          {% endif %}
+                        </span>
+                      </div>
+                      <div class="small text-body-secondary">
+                        {% if holiday.multiDay %}
+                          {{ holiday.from|date('d.m.Y') }} &ndash; {{ holiday.to|date('d.m.Y') }}
+                        {% else %}
+                          {{ holiday.from|date('d.m.Y') }}
+                        {% endif %}
+                      </div>
+                    </li>
+                  {% endfor %}
+                </ol>
+                {% if dashboard.holidays.total > (dashboard.holidays.items|length) %}
+                  <p class="small text-body-secondary mb-0 mt-2">
+                    {{ LANG.dashboard_and_more|default('and %s more')|format(dashboard.holidays.total - (dashboard.holidays.items|length)) }}
+                  </p>
+                {% endif %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {# ------------------------------------------------------------------
+           Absence trend for the current year: a compact line chart with a
+           screen-reader table and a link to the full statistics page.
+           ------------------------------------------------------------------ #}
+        <div class="col-12 col-md-12{{ hasApprovals ? ' col-xl-4' : ' col-xl-6' }}">
+          <div class="card dashboard-card h-100">
+            <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }} d-flex justify-content-between align-items-center gap-2">
+              <h2 class="h6 mb-0">
+                <i class="bi bi-graph-up-arrow me-2"></i>
+                {{ LANG.dashboard_trends|default('Absence trends') }}
+              </h2>
+              {% if dashboard.trends.statsUrl %}
+                <a class="text-reset small text-nowrap" href="{{ dashboard.trends.statsUrl }}">
+                  {{ LANG.dashboard_trends_open|default('Statistics') }}
+                </a>
+              {% endif %}
+            </div>
+            <div class="card-body">
+              {% if dashboard.trends.empty %}
+                <p class="text-body-secondary mb-0">{{ LANG.dashboard_trends_empty|default('No absences recorded this year') }}</p>
+              {% else %}
+                <div class="dashboard-chart dashboard-chart--trend">
+                  <canvas id="dashboardTrendsChart" role="img" aria-label="{{ LANG.dashboard_trends|default('Absence trends') }} {{ dashboard.trends.year }}"></canvas>
+                </div>
+                <p class="small text-body-secondary mb-0 mt-2">
+                  {{ LANG.dashboard_trends_caption|default('Monthly absence days') }}
+                  &middot; {{ LANG.dashboard_trends_total|default('%s days')|format(dashboard.trends.total) }}
+                </p>
+                <table class="visually-hidden">
+                  <caption>{{ LANG.dashboard_trends|default('Absence trends') }} {{ dashboard.trends.year }}</caption>
+                  <tbody>
+                    {% for value in dashboard.trends.values %}
+                      <tr>
+                        <th scope="row">{{ dashboard.trends.months[loop.index0] }}</th>
+                        <td>{{ value }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    {% endif %}
+
   </div>
+{% endblock %}
+
+{% block javascripts %}
+  {% if userData.isLoggedIn and dashboard is defined and dashboard and dashboard.charts.whoIsOut.values|default([]) is not empty %}
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        'use strict';
+
+        if (typeof bootstrap === 'undefined' || typeof bootstrap.Popover === 'undefined') {
+          return;
+        }
+
+        var bars = document.querySelectorAll('.dashboard-spark-bar[data-bs-toggle="popover"]');
+        Array.prototype.forEach.call(bars, function (bar) {
+          new bootstrap.Popover(bar, {
+            trigger: 'hover focus',
+            placement: 'top',
+            container: 'body',
+            html: false,
+            delay: { show: 150, hide: 100 }
+          });
+        });
+      });
+    </script>
+  {% endif %}
+  {% set hasCharts = false %}
+  {% if userData.isLoggedIn and dashboard is defined and dashboard %}
+    {% if dashboard.whoIsOut.days is not empty or dashboard.approvals.items is not empty %}
+      {% set hasCharts = true %}
+    {% endif %}
+    {% for item in dashboard.allowances.items %}
+      {% if not item.unlimited %}{% set hasCharts = true %}{% endif %}
+    {% endfor %}
+    {% if dashboard.trends is defined and not dashboard.trends.empty %}{% set hasCharts = true %}{% endif %}
+  {% endif %}
+  {% if userData.isLoggedIn and dashboard is defined and dashboard and chartJsUrl is defined and chartJsUrl and hasCharts %}
+    <script src="{{ chartJsUrl }}" defer></script>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        'use strict';
+
+        var payload = document.getElementById('dashboard-charts');
+        if (!payload || typeof window.Chart === 'undefined') {
+          return;
+        }
+
+        var series;
+        try {
+          series = JSON.parse(payload.getAttribute('data-charts') || '{}');
+        } catch (e) {
+          return;
+        }
+
+        var chartInstances = [];
+        var addChart = function (canvas, config) {
+          chartInstances.push(new Chart(canvas, config));
+        };
+
+        var renderCharts = function () {
+          chartInstances.forEach(function (chart) {
+            chart.destroy();
+          });
+          chartInstances = [];
+
+          var root = getComputedStyle(document.documentElement);
+        var bodyColor = root.getPropertyValue('--bs-body-color').trim() || '#212529';
+        var mutedColor = root.getPropertyValue('--bs-secondary-color').trim() || '#6c757d';
+        var borderColor = root.getPropertyValue('--bs-border-color').trim() || 'rgba(0, 0, 0, .175)';
+        var primaryColor = root.getPropertyValue('--bs-primary').trim() || '#0d6efd';
+        var warningColor = root.getPropertyValue('--bs-warning').trim() || '#ffc107';
+        var successColor = root.getPropertyValue('--bs-success').trim() || '#198754';
+        var infoColor = root.getPropertyValue('--bs-info').trim() || '#0dcaf0';
+        var dangerColor = root.getPropertyValue('--bs-danger').trim() || '#dc3545';
+        var bodyFont = getComputedStyle(document.body).fontFamily;
+
+        Chart.defaults.color = bodyColor;
+        Chart.defaults.borderColor = borderColor;
+        Chart.defaults.font.family = bodyFont;
+
+        var palette = [primaryColor, warningColor, successColor, infoColor, dangerColor, mutedColor];
+
+        // Labels come from admin-authored absence and holiday names. Strip the
+        // angle brackets before handing them to canvas/tooltip rendering.
+        var cleanText = function (value) {
+          return String(value == null ? '' : value).replace(/[<>]/g, '');
+        };
+        var cleanLabels = function (values) {
+          return (values || []).map(cleanText);
+        };
+        var safeColor = function (value, fallback) {
+          return /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value) : fallback;
+        };
+        var withAlpha = function (value, alpha) {
+          var hex = String(value).trim();
+          var match = /^#([0-9a-f]{6})$/i.exec(hex);
+          if (!match) {
+            return hex;
+          }
+          var number = parseInt(match[1], 16);
+          return 'rgba(' + ((number >> 16) & 255) + ',' + ((number >> 8) & 255) + ',' + (number & 255) + ',' + alpha + ')';
+        };
+
+        // Who is out: one bar per day, weekends and holidays muted/highlighted.
+        var outCanvas = document.getElementById('dashboardWhoIsOutChart');
+        if (outCanvas && series.whoIsOut && series.whoIsOut.values && series.whoIsOut.values.length) {
+          var out = series.whoIsOut;
+          addChart(outCanvas, {
+            type: 'bar',
+            data: {
+              labels: cleanLabels(out.labels),
+              datasets: [{
+                data: out.values,
+                backgroundColor: out.values.map(function (value, index) {
+                  if (out.holiday[index]) {
+                    return warningColor;
+                  }
+                  return out.weekend[index] ? mutedColor : primaryColor;
+                }),
+                borderRadius: 4,
+                maxBarThickness: 30
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: function (context) {
+                      return String(context.parsed.y);
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: { display: false },
+                  ticks: { color: mutedColor, maxRotation: 0, autoSkip: true, font: { size: 11 } }
+                },
+                y: {
+                  beginAtZero: true,
+                  ticks: { color: mutedColor, precision: 0, font: { size: 11 } },
+                  grid: { color: borderColor }
+                }
+              }
+            }
+          });
+        }
+
+        // Approvals: distribution by absence type.
+        var approvalsCanvas = document.getElementById('dashboardApprovalsChart');
+        if (approvalsCanvas && series.approvals && series.approvals.values && series.approvals.values.length) {
+          var approvals = series.approvals;
+          var approvalsCard = approvalsCanvas.closest('.card');
+          var panelColor = approvalsCard
+            ? getComputedStyle(approvalsCard).backgroundColor
+            : (root.getPropertyValue('--bs-body-bg').trim() || '#fff');
+          addChart(approvalsCanvas, {
+            type: 'doughnut',
+            data: {
+              labels: cleanLabels(approvals.labels),
+              datasets: [{
+                data: approvals.values,
+                backgroundColor: approvals.values.map(function (value, index) {
+                  return palette[index % palette.length];
+                }),
+                borderColor: panelColor,
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '62%',
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: { color: bodyColor, boxWidth: 10, usePointStyle: true, font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+
+        // Allowances: taken versus remaining per type.
+        var allowanceCanvas = document.getElementById('dashboardAllowanceChart');
+        if (allowanceCanvas && series.allowances && series.allowances.labels && series.allowances.labels.length) {
+          var allowances = series.allowances;
+          addChart(allowanceCanvas, {
+            type: 'bar',
+            data: {
+              labels: cleanLabels(allowances.labels),
+              datasets: [
+                {
+                  label: cleanText(allowances.takenLabel),
+                  data: allowances.taken,
+                  backgroundColor: (allowances.colors || []).map(function (color, index) {
+                    return safeColor(color, palette[index % palette.length]);
+                  }),
+                  borderRadius: 4,
+                  maxBarThickness: 22
+                },
+                {
+                  label: cleanText(allowances.remainingLabel),
+                  data: allowances.remaining,
+                  backgroundColor: mutedColor,
+                  borderRadius: 4,
+                  maxBarThickness: 22
+                }
+              ]
+            },
+            options: {
+              indexAxis: 'y',
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: {
+                  position: 'bottom',
+                  labels: { color: bodyColor, boxWidth: 10, usePointStyle: true, font: { size: 11 } }
+                }
+              },
+              scales: {
+                x: {
+                  stacked: true,
+                  beginAtZero: true,
+                  ticks: { color: mutedColor, font: { size: 11 } },
+                  grid: { color: borderColor }
+                },
+                y: {
+                  stacked: true,
+                  grid: { display: false },
+                  ticks: { color: bodyColor, font: { size: 11 } }
+                }
+              }
+            }
+          });
+        }
+
+        // Trends: monthly absence days for the current year.
+        var trendsCanvas = document.getElementById('dashboardTrendsChart');
+        if (trendsCanvas && series.trends && series.trends.values && series.trends.values.length) {
+          var trends = series.trends;
+          addChart(trendsCanvas, {
+            type: 'line',
+            data: {
+              labels: cleanLabels(trends.labels),
+              datasets: [{
+                data: trends.values,
+                borderColor: primaryColor,
+                backgroundColor: withAlpha(primaryColor, 0.18),
+                borderWidth: 2,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3,
+                pointBackgroundColor: primaryColor
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: function (context) {
+                      return String(context.parsed.y);
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: { display: false },
+                  ticks: { color: mutedColor, maxRotation: 0, autoSkip: true, font: { size: 11 } }
+                },
+                y: {
+                  beginAtZero: true,
+                  ticks: { color: mutedColor, precision: 0, font: { size: 11 } },
+                  grid: { color: borderColor }
+                }
+              }
+            }
+          });
+        }
+        };
+
+        renderCharts();
+
+        var themeObserver = new MutationObserver(function (mutations) {
+          for (var i = 0; i < mutations.length; i++) {
+            if (mutations[i].attributeName === 'data-bs-theme') {
+              renderCharts();
+              return;
+            }
+          }
+        });
+        themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });
+      });
+    </script>
+  {% endif %}
 {% endblock %}

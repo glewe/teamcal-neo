@@ -324,9 +324,9 @@ else {
  * !Do not change anything below this line. It is protected by the license agreement!
  */
 define('APP_NAME', "TeamCal Neo");
-define('APP_VER', "6.2.0");
-define('APP_BUILD', "143");
-define('APP_DATE', "2026-12-05");
+  define('APP_VER', "6.3.0");
+define('APP_BUILD', "146");
+define('APP_DATE', "2026-12-08");
 define('APP_YEAR', "2014-" . date('Y'));
 define('APP_AUTHOR', "George Lewe");
 define('APP_URL', "https://www.lewe.com");

@@ -87,7 +87,7 @@
                   {% for abs in absences %}
                     {% set absData = user.absences[abs.id] %}
                     <td class="m-day text-center">
-                      <span class="badge text-bg-info">{{ absData.taken }}</span>-<span class="badge text-bg-primary">{{ absData.totalAllowance }}</span>-<span class="badge text-bg-{{ (absData.remainder < 0) ? 'danger' : 'success' }}">{{ absData.remainder }}</span>
+                      <span class="badge text-bg-info">{{ absData.taken }}</span>-{% if absData.pending > 0 %}<span class="badge text-bg-warning" title="{{ LANG.rem_legend_pending }}">{{ absData.pending }}</span>-{% endif %}<span class="badge text-bg-primary">{{ absData.totalAllowance }}</span>-<span class="badge text-bg-{{ (absData.remainder < 0) ? 'danger' : 'success' }}">{{ absData.remainder }}</span>
                     </td>
                   {% endfor %}
                 </tr>
@@ -97,7 +97,7 @@
 
           <p>
             {{ LANG.rem_legend }}:<br>
-            <span class="badge text-bg-info">{{ LANG.rem_legend_taken }}</span>-<span class="badge bg-primary">{{ LANG.rem_legend_allowance }}</span>-<span class="badge bg-success">{{ LANG.rem_legend_remainder }}</span>
+            <span class="badge text-bg-info">{{ LANG.rem_legend_taken }}</span>-<span class="badge text-bg-warning">{{ LANG.rem_legend_pending }}</span>-<span class="badge bg-primary">{{ LANG.rem_legend_allowance }}</span>-<span class="badge bg-success">{{ LANG.rem_legend_remainder }}</span>
           </p>
 
         </div>

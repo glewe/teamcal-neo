@@ -55,6 +55,7 @@ else {
 $tableIDs = array(
   'absences',
   'absence_days',
+  'absence_requests',
   'absence_group',
   'allowances',
   'attachments',

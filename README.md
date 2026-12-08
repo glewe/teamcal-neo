@@ -1,4 +1,4 @@
-# TeamCal Neo 6.2.0
+# TeamCal Neo 6.3.0
 
 [![PHP](https://img.shields.io/badge/Language-PHP-8892BF.svg)](https://www.php.net/)
 [![JS](https://img.shields.io/badge/Language-JavaScript-f1e05a.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
@@ -12,64 +12,51 @@
 
 TeamCal Neo is a day-based online calendar that allows you to easily manage your team's events and absences and displays them in an intuitive interface. You can manage absence types, holidays, regional calendars and much more.
 
-![TeamCal Neo](https://github.com/glewe/teamcal-neo/blob/master/doc/calendar.png)
+![TeamCal Neo calendar in light mode with the Subtle color scheme](doc/calendar.png)
+![TeamCal Neo home dashboard in dark mode](doc/dashboard.png)
 
-## New in Version 6.2.0
+## New in Version 6.3.0
 
-TeamCal Neo 6.2.0 is a feature release with a new page layout and a new email design. Your data stays as it is. Upgrading from 6.1.x adds the new color-scheme setting and removes the menu-position setting with a small database update.
+TeamCal Neo 6.3.0 is a feature release with an approval workflow for absences and separate permissions for the administration areas. Upgrading from 6.2.x comes with a small database update. Existing calendar data is not changed.
 
-### New page layout
+### Absence requests and approvals
 
-- One sidebar and one navbar for all users, replacing the separate top-menu and sidebar layouts.
-- Hide the sidebar completely or shrink it to icons; the browser remembers the choice. On phones the sidebar opens as an overlay.
-- Notifications bell in the navbar with the number of messages.
-- Language menu with flags in the navbar.
-- New **Classic** and **Subtle** color schemes with a live preview, a per-user override in the profile and a selector in the navbar.
-- Three-column footer with copyright, page links and version.
-- Wide screen mode widens the page content only.
-- The sidebar and navbar are not printed.
+- For absence types with **Approval required**, the calendar editor files a request per date range instead of writing the days. The days enter the calendar when a manager approves.
+- Any manager of the groups of a user may decide a request; the first decision wins. Users without a manager are decided by the administrators. A manager without a co-manager approves their own requests.
+- New **Requests** page with the tabs Pending, History and My requests, filters by group, user, type, status and period, approve and decline with reasons (mandatory when declining), and bulk actions.
+- Cancelling an approved absence of an approval type is a cancellation request. A requester can withdraw an open request or withdraw it and file it again.
+- Open requests show hatched in the calendar and the calendar editor and count as pending in the allowance (Remainder, profile, absence summary) and in the coverage checks.
+- New absence type option **Pending requests count toward coverage**, and coverage warnings per request on the Pending tab. Warnings never block a decision.
+- Sidebar badge with the number of open requests and a pending approvals tile on the home dashboard.
+- Emails for filed, approved and declined requests in English, German, Spanish and French, plus log entries (log type Absence) for requested, approved, declined and cancelled requests.
+- New permissions `requestsview`, `requestsmanage` and `requestsall`.
 
-### New email design
+### Administration permissions
 
-- New email layout with a button for the main action, an embedded icon and a plain text version.
-- Emails greet recipients by name and in their own language.
-- New accounts get a link to set their password, valid for 7 days, instead of the password in the email. Changing the password cancels an unused link.
-- Emails from the Message Editor are sent in the email layout with the name of the sender.
-- The mail settings are now called **Mail Sender Name** and **Mail Sender Address**.
+- The Administration permission is split into **Configuration**, **Users**, **Database**, **Log**, **Permissions**, **PHP Info** and **Allowances**. **Administration (All)** remains as the umbrella.
+- On upgrade every existing admin grant is copied to the seven new permissions, so no role loses access.
+- Grant least-privilege administration, for example user management without database maintenance, the log or permission editing.
 
 ### Bugfixes
 
-- Fix the calendar view keeping the last stored calendar width in wide mode.
-- Fix the hint of the Year calendar on phones showing HTML tags.
-- Fix the Message Editor menu entry showing in the sidebar while messages are deactivated.
-- Fix the sidebar View menu being missing for users who may only see the statistics.
-- Fix wide lists (users, groups, roles, log, absences, holidays, regions, patterns, absence summary) running over their space or being cut off in print.
-- Fix the absence approval email showing unfilled placeholders and no icon, and ignoring the language of the manager.
-- Fix names and descriptions being inserted into emails without escaping.
-- Fix emails in a second language getting the subject of another language.
-- Fix links in emails containing a double slash.
-- Fix emails from the Message Editor losing their line breaks.
-- Fix errors in the English and German email texts.
-- Fix emails from the Message Editor being rejected by mail servers because they used the address of the author as sender.
+- Fix deleting an absence type failing with a database error while requests use it.
+- Fix the approval check of the calendar editor stopping after the first day that reached a threshold, so later days were written without approval.
+- Fix changes to absence types not being written to the log; the log type Absence now has its own settings on the Log page.
+- Fix the user list of the calendar editor missing the members of managed groups for users who may edit only those.
 
 ### Improvements
 
-- Show the Privacy Policy footer link only if the data privacy page is enabled.
-- Reload the calendar for a new width without adding a browser history entry.
-- Update PHPMailer to 7.4.1, which fixes several security advisories.
-- List only the days with an absence in the email about a changed user calendar.
-- Show the footer copyright name and URL of the System Settings in emails.
-- Send no notification to subscribers without an email address.
-- Use the formal "Sie" in the German emails.
+- Entries that managers make directly in a calendar of an approval type leave an approved request marked "entered directly" for the history.
+- Requests are deleted with their user and with "delete data before / all" of the database maintenance.
+- Ask for confirmation when an absence type is created or saved without any group.
 
 ### Removals
 
-- Remove the menu position setting from the configuration and the user profile.
-- Remove the social media icons from the footer and their field from the System Settings (the stored value is kept).
+- The "not approved" daynote and the email to managers that asked them to edit the calendar of the user. Entries made before the upgrade are not converted and keep their daynote.
 
-### Upgrading from 6.1.x
+### Upgrading from 6.2.x
 
-You can upgrade from any 6.1.x version. Back up your files and database, replace the files but keep `.env` and `public/upload`, delete `installation.php`, and update the database so the menu-position setting is removed and the color-scheme setting is added. Then check that the footer shows 6.2.0. TeamCal Neo 6.2.0 also runs without the database step (it ignores rows that are left behind and uses the Classic color scheme), but the database structure check reports the missing setting until it is applied. The upgrade script expects the index added in 6.1.0; if it is missing, add it first. Older versions must first upgrade to 6.1.x. See the [Upgrade Information](doc/UPGRADEINFO.md) for the complete procedure.
+You can upgrade from any 6.2.x version. Back up your files and database, replace the files but keep `.env` and `public/upload`, delete `installation.php`, and run the database update: `sql/update_6.2.x_to_6.3.0.sql` via phpMyAdmin, or `php sql/migrate_6.2.x_to_6.3.0.php --confirm-backup` on the command line (`--dry-run` shows what will be done first). The update adds the `absence_requests` table, the `pending_coverage` column and the new permissions; existing absences are not changed. Then check that the footer shows 6.3.0 and review the new permissions under **Administration → Permissions**. Older versions must first upgrade to 6.2.0. See the [Upgrade Information](doc/UPGRADEINFO.md) for the complete procedure.
 
 ## Requirements
 

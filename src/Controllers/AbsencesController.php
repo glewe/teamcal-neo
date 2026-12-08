@@ -107,6 +107,7 @@ class AbsencesController extends BaseController
 
         if ($hidden_id !== '') {
           $this->absenceDayModel->replaceAbsenceId((int) $hidden_id, 0);
+          $this->absenceRequestModel->deleteByAbsence((int) $hidden_id);
           $this->absenceGroupModel->unassignAbs($hidden_id);
           $this->userOptionModel->deleteOptionByValue('calfilterAbs', $hidden_id);
           $this->absenceModel->setAllSubsPrimary($hidden_id);

@@ -44,7 +44,19 @@
             {% endif %}
             {{ createModalBottom('btn_absCreate', 'success', LANG.btn_create_abs) }}
 
+            <!-- Modal: A new absence type is not assigned to any group yet -->
+            {{ createModalTop('modalNoGroups', LANG.modal_confirm) }}
+            {{ LANG.abs_confirm_no_groups }}
+            {{ createModalBottom('btn_absCreate', 'warning', LANG.btn_create_abs) }}
+
           </form>
+          <script>
+            $('#modalCreateAbsence button[name="btn_absCreate"]').on('click', function (event) {
+              event.preventDefault();
+              bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCreateAbsence')).hide();
+              bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNoGroups')).show();
+            });
+          </script>
 
           <table id="dataTableAbsences" class="table table-bordered dt-responsive nowrap table-striped align-middle data-table" style="width:100%">
             <thead>

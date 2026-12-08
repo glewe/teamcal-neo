@@ -9,7 +9,6 @@ use App\Models\AbsenceModel;
 use App\Models\AllowanceModel;
 use App\Models\CalendarDayModel;
 use App\Models\ConfigModel;
-use App\Models\DaynoteModel;
 use App\Models\GroupModel;
 use App\Models\HolidayModel;
 use App\Models\UserGroupModel;
@@ -37,13 +36,13 @@ class AbsenceService {
   private AbsenceDayModel  $absenceDayModel;
   private AllowanceModel   $allowanceModel;
   private ConfigModel      $configModel;
-  private DaynoteModel     $daynoteModel;
   private GroupModel       $groupModel;
   private HolidayModel     $holidayModel;
   private CalendarDayModel $calendarDayModel;
   private UserGroupModel   $userGroupModel;
   private UserModel        $userModel;
   private UserModel        $userLoggedIn;
+  private ?AbsenceRequestService $requestService = null;
   /** @var array<string, string> */
   private array            $LANG;
 
@@ -55,7 +54,6 @@ class AbsenceService {
    * @param AbsenceDayModel $absenceDayModel Absence day model
    * @param AllowanceModel $allowanceModel Allowance model
    * @param ConfigModel $configModel Config model
-   * @param DaynoteModel $daynoteModel Daynote model
    * @param GroupModel $groupModel Group model
    * @param HolidayModel $holidayModel Holiday model
    * @param CalendarDayModel $calendarDayModel Calendar day model
@@ -69,7 +67,6 @@ class AbsenceService {
     AbsenceDayModel $absenceDayModel,
     AllowanceModel $allowanceModel,
     ConfigModel $configModel,
-    DaynoteModel $daynoteModel,
     GroupModel $groupModel,
     HolidayModel $holidayModel,
     CalendarDayModel $calendarDayModel,
@@ -82,7 +79,6 @@ class AbsenceService {
     $this->absenceDayModel   = $absenceDayModel;
     $this->allowanceModel   = $allowanceModel;
     $this->configModel    = $configModel;
-    $this->daynoteModel    = $daynoteModel;
     $this->groupModel    = $groupModel;
     $this->holidayModel    = $holidayModel;
     $this->calendarDayModel   = $calendarDayModel;
@@ -90,6 +86,36 @@ class AbsenceService {
     $this->userModel    = $userModel;
     $this->userLoggedIn   = $userLoggedIn;
     $this->LANG = $LANG;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Sets the service that knows the open approval requests. Without it,
+   * pending requests do not reserve allowance.
+   *
+   * @param AbsenceRequestService $requestService Request service
+   *
+   * @return void
+   */
+  public function setRequestService(AbsenceRequestService $requestService): void {
+    $this->requestService = $requestService;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether the logged in user enters absences of a user directly, without a
+   * request: they may decide the requests of that user (all users, or the users
+   * of the groups they manage) and it is not their own calendar.
+   *
+   * @param string $username Calendar owner
+   *
+   * @return bool
+   */
+  public function entersDirectly(string $username): bool {
+    if ($this->userLoggedIn->username === $username) {
+      return false;
+    }
+    return isAllowed("requestsall") || (isAllowed("requestsmanage") && $this->userGroupModel->isGroupManagerOfUser($this->userLoggedIn->username, $username));
   }
 
   //---------------------------------------------------------------------------
@@ -121,6 +147,7 @@ class AbsenceService {
         foreach ($members as $member) {
           $absences += $this->absenceDayModel->countAllAbsences($member['username'], $ymd, $ymd);
         }
+        $absences += $this->pendingAbsent($members, $ymd);
       } else {
         $usercount = $this->userModel->countUsers();
         if ($usercount === 0)
@@ -161,7 +188,10 @@ class AbsenceService {
       'currentAbsences'  => $currentAbsences,
       'declinedAbsences' => array(),
       'declinedReasons'  => array(),
-      'allChangesInPast' => false
+      'allChangesInPast' => false,
+      'requestDays'      => array(),
+      'cancelDays'       => array(),
+      'direct'           => false
     );
 
     $approvedAbsences   = array();
@@ -170,7 +200,10 @@ class AbsenceService {
     $declinedReasonsLog = array();
     $thresholdReached   = false;
     $takeoverRequested  = false;
-    $approvalDays       = array();
+    $requestDays        = array();
+    $cancelDays         = array();
+    // Users who may decide the requests of this user enter absences directly (the caller records them)
+    $bypass             = isAllowed("calendareditgroup") || $this->entersDirectly($username);
 
     $monthInfo  = dateInfo($year, $month);
     $userGroups = $this->userGroupModel->getAllforUser((string) $username);
@@ -204,6 +237,7 @@ class AbsenceService {
 
     if (($this->userLoggedIn->is_system || isAllowed("calendareditall")) && !$takeoverRequested) {
       $approvalResult['approvalResult'] = 'all';
+      $approvalResult['direct']         = true;
       return $approvalResult;
     }
 
@@ -228,6 +262,25 @@ class AbsenceService {
               $approvedAbsences[$i]   = $currentAbsences[$i];
             }
           } else {
+            // Removing or replacing an approved absence of a type that needs approval is a request, too
+            if (!$bypass && $currentAbsences[$i] != '0' && $this->absenceModel->getApprovalRequired($currentAbsences[$i])) {
+              if ($this->openRequestOnDay($username, $requestedDate, 'cancel')) {
+                $declinedReasons[$i]    = "<strong>" . $requestedDate . "</strong>: " . $this->LANG['alert_decl_request_pending'];
+                $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . $this->LANG['alert_decl_request_pending'];
+                $declinedAbsences[$i]   = $requestedAbsences[$i];
+                $approvedAbsences[$i]   = $currentAbsences[$i];
+                continue;
+              }
+              $cancelDays[$i]       = $currentAbsences[$i];
+              $approvedAbsences[$i] = $currentAbsences[$i];
+              if ($requestedAbsences[$i] != '0') {
+                $declinedReasons[$i]    = "<strong>" . $requestedDate . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . $this->LANG['alert_decl_cancel_first'];
+                $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . $this->LANG['alert_decl_cancel_first'];
+                $declinedAbsences[$i]   = $requestedAbsences[$i];
+              }
+              continue;
+            }
+
             $declScopeRoles = array();
             $declInScope    = true;
             if ($declScope = $this->configModel->read("declScope")) {
@@ -416,22 +469,17 @@ class AbsenceService {
               }
             }
 
-            if (
-              $this->absenceModel->getApprovalRequired($requestedAbsences[$i]) && !$thresholdReached &&
-              !isAllowed("calendareditgroup")
-            ) {
-              $declinedReasons[$i]    = "<strong>" . $year . "-" . $month . "-" . sprintf("%02d", ($i)) . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . $this->LANG['alert_decl_approval_required'];
-              $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . $this->LANG['approval_required'];
-              $approvalDays[]         = $year . "-" . $month . "-" . sprintf("%02d", ($i)) . " (" . $this->absenceModel->getName($requestedAbsences[$i]) . ")";
-              $declinedAbsences[$i]   = $requestedAbsences[$i];
-              $approvedAbsences[$i]   = $requestedAbsences[$i];
-              $this->daynoteModel->yyyymmdd      = $year . $month . sprintf("%02d", ($i));
-              $this->daynoteModel->username      = $username;
-              $this->daynoteModel->region        = $regionId;
-              $this->daynoteModel->daynote       = $this->LANG['alert_decl_approval_required_daynote'];
-              $this->daynoteModel->color         = 'warning';
-              $this->daynoteModel->confidential  = '0';
-              $this->daynoteModel->create();
+            // A day of a type that needs approval becomes a request; the calendar keeps what it has until a manager approves
+            if (!$bypass && $this->absenceModel->getApprovalRequired($requestedAbsences[$i]) && (string) $declinedAbsences[$i] === '0') {
+              if ($this->openRequestOnDay($username, $requestedDate, 'add')) {
+                $declinedReasons[$i]    = "<strong>" . $requestedDate . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . $this->LANG['alert_decl_request_pending'];
+                $declinedReasonsLog[$i] = "- " . $year . $month . sprintf("%02d", ($i)) . ": " . $this->LANG['alert_decl_request_pending'];
+                $declinedAbsences[$i]   = $requestedAbsences[$i];
+                $approvedAbsences[$i]   = $currentAbsences[$i];
+              } else {
+                $requestDays[$i]      = $requestedAbsences[$i];
+                $approvedAbsences[$i] = $currentAbsences[$i];
+              }
             }
 
             $isHoliday = $holidayMap[$i] ?? 1;
@@ -445,10 +493,6 @@ class AbsenceService {
         } else {
           $approvedAbsences[$i] = $currentAbsences[$i];
         }
-      }
-
-      if (!empty($approvalDays)) {
-        $this->sendAbsenceApprovalNotifications($username, $approvalDays, $errorMessage);
       }
 
       for ($i = 1; $i <= $monthInfo['daysInMonth']; $i++) {
@@ -514,6 +558,10 @@ class AbsenceService {
           $countFrom = $year . '0101';
           $countTo   = $year . '1231';
           $taken     = $this->countAbsence($username, (string) $requestedAbsences[$i], $countFrom, $countTo, true, false);
+          if ($this->requestService !== null) {
+            // Open requests reserve allowance
+            $taken += $this->requestService->pendingDays($username, (int) $requestedAbsences[$i], $year);
+          }
 
           if ((($taken + 1) > $allow && $requestedAbsences[$i] != $currentAbsences[$i]) || $this->countAbsenceRequestedMonth($requestedAbsences, (string) $requestedAbsences[$i]) > $allow) {
             $declinedReasons[$i]    = "<strong>" . $year . "-" . $month . "-" . sprintf("%02d", ($i)) . "</strong> (" . $this->absenceModel->getName($requestedAbsences[$i]) . "): " . str_replace('%1%', (string) $allow, $this->LANG['alert_decl_allowyear_reached']);
@@ -524,9 +572,19 @@ class AbsenceService {
         }
       }
 
+      // Days that a later rule declined (holiday, allowance) are no requests
+      foreach (array_keys($requestDays) as $i) {
+        if ((string) $declinedAbsences[$i] !== '0') {
+          unset($requestDays[$i]);
+        }
+      }
+
       $approved = false;
       $declined = false;
       for ($i = 1; $i <= $monthInfo['daysInMonth']; $i++) {
+        if (isset($requestDays[$i]) || isset($cancelDays[$i])) {
+          continue; // waits for a decision: neither approved nor declined
+        }
         if (($approvedAbsences[$i] != $requestedAbsences[$i]) || $declinedAbsences[$i] != '0') {
           $declined = true;
         } else {
@@ -547,6 +605,9 @@ class AbsenceService {
     $approvalResult['declinedAbsences']   = $declinedAbsences;
     $approvalResult['declinedReasons']    = $declinedReasons;
     $approvalResult['declinedReasonsLog'] = $declinedReasonsLog;
+    $approvalResult['requestDays']        = $requestDays;
+    $approvalResult['cancelDays']         = $cancelDays;
+    $approvalResult['direct']             = $bypass;
 
     return $approvalResult;
   }
@@ -570,6 +631,7 @@ class AbsenceService {
       $abss      = $this->absenceDayModel->countAllAbsences($member['username'], $ymd, $ymd);
       $absences += $abss;
     }
+    $absences += $this->pendingAbsent($members, $ymd);
     $absences++;
     $threshold = $this->groupModel->getMaxAbsent((string) $group);
     return $absences > $threshold;
@@ -594,6 +656,7 @@ class AbsenceService {
       $abss      = $this->absenceDayModel->countAllAbsencesWe($member['username'], $ymd, $ymd);
       $absences += $abss;
     }
+    $absences += $this->pendingAbsent($members, $ymd);
     $absences++;
     $threshold = $this->groupModel->getMaxAbsentWe((string) $group);
     return $absences > $threshold;
@@ -619,6 +682,7 @@ class AbsenceService {
       $abss      = $this->absenceDayModel->countAllAbsences($member['username'], $ymd, $ymd);
       $absences += $abss;
     }
+    $absences += $this->pendingAbsent($members, $ymd);
     $absences++;
     $presences = $usercount - $absences;
     $threshold = $this->groupModel->getMinPresent((string) $group);
@@ -645,6 +709,7 @@ class AbsenceService {
       $abss      = $this->absenceDayModel->countAllAbsencesWe($member['username'], $ymd, $ymd);
       $absences += $abss;
     }
+    $absences += $this->pendingAbsent($members, $ymd);
     $absences++;
     $presences = $usercount - $absences;
     $threshold = $this->groupModel->getMinPresentWe((string) $group);
@@ -653,28 +718,38 @@ class AbsenceService {
 
   //---------------------------------------------------------------------------
   /**
-   * Asks the group managers of a user by email to approve absences.
+   * How many of the given group members have an open request for an absence
+   * on a day, counting toward coverage (the absence type's switch "pending
+   * counts toward coverage" is on). Added to the approved absences by the
+   * threshold checks.
    *
-   * @param string   $username     Username of the user who requested the absences
-   * @param string[] $absences     The requested days, e.g. "2026-12-24 (Vacation)"
-   * @param string   $errorMessage Error message reference
+   * @param array<int, array<string, mixed>> $members Group members (rows with user_id)
+   * @param string                           $ymd     Day, YYYYMMDD
    *
-   * @return void
+   * @return int
    */
-  public function sendAbsenceApprovalNotifications(string $username, array $absences, string &$errorMessage = ''): void {
-    $fullname = $this->userModel->getFullname($username);
-    $users    = $this->userModel->getAll('lastname', 'firstname', 'ASC', false, true);
-    foreach ($users as $profile) {
-      if ($this->userGroupModel->isGroupManagerOfUser($profile['username'], $username)) {
-        $mailError = '';
-        if (!sendAbsenceApprovalMail($profile, $username, $fullname, $absences, $mailError)) {
-          if (!empty($errorMessage)) {
-            $errorMessage .= '<br>';
-          }
-          $errorMessage .= $mailError;
-        }
-      }
+  private function pendingAbsent(array $members, string $ymd): int {
+    if ($this->requestService === null || $members === []) {
+      return 0;
     }
+    return $this->requestService->openAbsentOnDay(
+      array_values(array_map(fn(array $member): int => (int) $member['user_id'], $members)),
+      substr($ymd, 0, 4) . '-' . substr($ymd, 4, 2) . '-' . substr($ymd, 6, 2)
+    );
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether a day of a user already waits for the decision of a request.
+   *
+   * @param string $username Username
+   * @param string $date     Y-m-d
+   * @param string $kind     'add' or 'cancel'
+   *
+   * @return bool
+   */
+  private function openRequestOnDay(string $username, string $date, string $kind): bool {
+    return $this->requestService !== null && $this->requestService->hasOpenRequest($username, $date, $kind);
   }
 
   //---------------------------------------------------------------------------
@@ -692,6 +767,7 @@ class AbsenceService {
       'carryover'      => 0,
       'totalallowance' => 0,
       'taken'          => 0,
+      'pending'        => 0.0,
       'remainder'      => 0
     );
 
@@ -717,9 +793,18 @@ class AbsenceService {
             }
           }
         }
+        // Open requests reserve allowance; "taken" stays what was approved
+        if ($this->requestService !== null) {
+          $summary['pending'] += $this->requestService->pendingDays($username, (int) $this->absenceModel->id, $year);
+          foreach ($countsAsArray as $countsAs) {
+            if (!$countsAs['counts_as_present']) {
+              $summary['pending'] += $this->requestService->pendingDays($username, (int) $countsAs['id'], $year);
+            }
+          }
+        }
       }
       if ($this->absenceModel->allowance || $summary['totalallowance']) {
-        $summary['remainder'] = $summary['totalallowance'] - $summary['taken'];
+        $summary['remainder'] = $summary['totalallowance'] - $summary['taken'] - $summary['pending'];
       } else {
         $summary['remainder'] = $this->LANG['absum_unlimited'];
       }

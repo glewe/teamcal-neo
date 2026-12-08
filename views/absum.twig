@@ -35,6 +35,7 @@
                 <th>{{ LANG.absum_absencetype }}</th>
                 <th class="text-end">{{ LANG.absum_contingent }}&nbsp;{{ createIconTooltip(LANG.absum_contingent_tt, 'bottom') }}</th>
                 <th class="text-end">{{ LANG.absum_taken }}</th>
+                <th class="text-end">{{ LANG.absum_pending }}</th>
                 <th class="text-end">{{ LANG.absum_remainder }}</th>
               </tr>
             </thead>
@@ -49,6 +50,7 @@
                     <td class=" text-end">{{ abs.contingent }}
                     </td>
                     <td class="text-end {{ (abs.allowance matches '/^\\d+$/' and abs.taken|number_format > abs.allowance|number_format) ? 'text-warning' : '' }}">{{ abs.taken }}</td>
+                    <td class="text-end">{{ abs.pending > 0 ? abs.pending : '' }}</td>
                     <td class="text-end {{ (abs.allowance matches '/^\\d+$/' and abs.remainder|number_format < 0) ? 'text-danger' : 'text-success' }}">{{ abs.remainder }}</td>
                   </tr>
                   {% if abs.subabsences is not empty %}
@@ -64,6 +66,7 @@
                         <td class=" text-end text-italic">{{ subabs.contingent }}
                         </td>
                         <td class="text-end text-italic {{ (subabs.allowance matches '/^\\d+$/' and subabs.taken|number_format > subabs.allowance|number_format) ? 'text-warning' : '' }}">{{ subabs.taken }}</td>
+                        <td class="text-end text-italic">{{ subabs.pending > 0 ? subabs.pending : '' }}</td>
                         <td class="text-end text-italic {{ (subabs.allowance matches '/^\\d+$/' and subabs.remainder|number_format < 0) ? 'text-danger' : 'text-success' }}">{{ subabs.remainder }}</td>
                       </tr>
                     {% endfor %}

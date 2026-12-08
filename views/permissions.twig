@@ -12,8 +12,6 @@
       {% endif %}
 
       {% set tabindex = 0 %}
-      {% set colsleft = 8 %}
-      {% set colsright = 4 %}
 
       {% set schemeTitle = scheme %}
       {% if scheme == currentScheme %}
@@ -168,6 +166,66 @@
 
             <div style="height:20px;"></div>
 
+            {% if missingPermissionCount > 0 or conflictCount > 0 %}
+              <div class="alert alert-warning" role="alert">
+                <h6 class="alert-heading"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ LANG.perm_integrity_title }}</h6>
+                {% if missingPermissionCount > 0 %}
+                  <p class="mb-2">{{ LANG.perm_missing_notice|replace({'%1%': missingPermissionCount}) }}</p>
+                  <button type="submit" class="btn btn-sm btn-warning" name="btn_permRepair">{{ LANG.perm_repair_scheme }}</button>
+                {% endif %}
+                {% if conflictCount > 0 %}
+                  <p class="mb-2">{{ LANG.perm_conflicts_notice|replace({'%1%': conflictCount}) }}</p>
+                  <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#modalResolveConflicts">{{ LANG.perm_resolve_conflicts }}</button>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            <div class="modal fade" id="modalResolveConflicts" tabindex="-1" role="dialog" aria-labelledby="modalResolveConflictsLabel" aria-hidden="true">
+              <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                  <div class="modal-header text-bg-warning">
+                    <h5 class="modal-title" id="modalResolveConflictsLabel">{{ LANG.perm_resolve_conflicts }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body text-start">
+                    <p>{{ LANG.perm_resolve_notice }}</p>
+                    {% if resolveChanges|length %}
+                      <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                          <thead>
+                            <tr>
+                              <th scope="col">{{ LANG.perm_permission }}</th>
+                              <th scope="col">{{ LANG.perm_role }}</th>
+                              <th scope="col">{{ LANG.perm_change }}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {% for change in resolveChanges %}
+                              <tr>
+                                <td>{{ change.permissionTitle }}</td>
+                                <td>{{ change.roleName }}</td>
+                                <td>
+                                  {% if change.before %}{{ LANG.perm_allowed }}{% else %}{{ LANG.perm_denied }}{% endif %}
+                                  <i class="bi bi-arrow-right"></i>
+                                  {% if change.after %}{{ LANG.perm_allowed }}{% else %}{{ LANG.perm_denied }}{% endif %}
+                                </td>
+                              </tr>
+                            {% endfor %}
+                          </tbody>
+                        </table>
+                      </div>
+                    {% else %}
+                      <p class="text-muted mb-0">{{ LANG.perm_no_changes }}</p>
+                    {% endif %}
+                  </div>
+                  <div class="modal-footer">
+                    <button type="submit" name="btn_permResolve" class="btn btn-warning" {{ resolveChanges|length ? '' : 'disabled' }}>{{ LANG.perm_resolve_conflicts }}</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ LANG.btn_cancel }}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {% if mode == 'byrole' %}
 
               <div class="card">
@@ -188,27 +246,28 @@
                     {% for role in roles %}
                       <div class="tab-pane fade {{ role.id == 1 ? 'show active' : '' }}" id="panel-{{ role.id }}" role="tabpanel" aria-labelledby="tab-{{ role.id }}">
 
-                        {% for permgroup, permnames in permgroups %}
-                          {% set checked = true %}
-                          {% for permname in permnames %}
-                            {% if not matrix[permname][role.id] %}
-                              {% set checked = false %}
-                            {% endif %}
-                          {% endfor %}
-                          <div class="form-check">
-                            {% set tabindex = tabindex + 1 %}
-                            {% set inputName = 'chk_' ~ permgroup ~ '_' ~ role.id %}
-                            <label><input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" {{ checked ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}><strong>{{ LANG['perm_' ~ permgroup ~ '_title'] }}</strong><br>{{ LANG['perm_' ~ permgroup ~ '_desc'] }}</label>
-                          </div>
-                          <hr>
-                        {% endfor %}
+                        {% for group in permissionGroups %}
+                          <h6 class="mt-4">{{ LANG[group.title] }}</h6>
+                          <p class="text-normal small mb-2">{{ LANG[group.description] }}</p>
 
-                        {% for fperm in fperms %}
-                          <div class="form-check">
-                            {% set tabindex = tabindex + 1 %}
-                            {% set inputName = 'chk_' ~ fperm ~ '_' ~ role.id %}
-                            <label><input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" {{ matrix[fperm][role.id] ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}><strong>{{ LANG['perm_' ~ fperm ~ '_title'] }}</strong><br>{{ LANG['perm_' ~ fperm ~ '_desc'] }}</label>
-                          </div>
+                          {% for perm in group.permissions %}
+                            <div class="form-check">
+                              {% set tabindex = tabindex + 1 %}
+                              {% set inputName = 'chk_' ~ perm ~ '_' ~ role.id %}
+                              <label>
+                                <input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" {{ matrix[perm][role.id] ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}>
+                                <strong>{{ LANG['perm_' ~ perm ~ '_title'] }}</strong><br>
+                                {{ LANG['perm_' ~ perm ~ '_desc']|raw }}
+                                {% if requires[perm] is defined %}
+                                  <span class="d-block small text-secondary"><i class="bi bi-link-45deg"></i> {{ LANG.perm_requires }}: {{ requires[perm]|join(', ') }}</span>
+                                {% endif %}
+                                {% if conflictTitles[perm][role.id] is defined %}
+                                  <span class="d-block small text-danger"><i class="bi bi-exclamation-triangle-fill"></i> {{ LANG.perm_conflict_missing }}: {{ conflictTitles[perm][role.id]|join(', ') }}</span>
+                                {% endif %}
+                              </label>
+                            </div>
+                          {% endfor %}
+
                           <hr>
                         {% endfor %}
 
@@ -220,78 +279,53 @@
 
             {% else %}
 
-              <div class="card">
-                <div class="card-header">
-                  <ul class="nav nav-tabs card-header-tabs" id="tabsByPerm" role="tablist">
-                    <li class="nav-item" role="presentation">
-                      <button class="nav-link active" id="tab-general" data-bs-toggle="tab" data-bs-target="#panel-general" type="button" role="tab" aria-controls="panel-general" aria-selected="true">{{ LANG.perm_tab_general }}</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                      <button class="nav-link" id="tab-features" data-bs-toggle="tab" data-bs-target="#panel-features" type="button" role="tab" aria-controls="panel-features" aria-selected="false">{{ LANG.perm_tab_features }}</button>
-                    </li>
-                  </ul>
-                </div>
-
-                <div class="card-body">
-                  <div class="tab-content" id="tabContentByPerm">
-
-                    <!-- Tab: General -->
-                    <div class="tab-pane fade show active" id="panel-general" role="tabpanel" aria-labelledby="tab-general">
-                      {% for key, pages in permgroups %}
-                        <div class="form-group row">
-                          <label class="col-lg-{{ colsleft }} control-label">
-                            {{ LANG['perm_' ~ key ~ '_title'] }}<br>
-                            <span class="text-normal">{{ LANG['perm_' ~ key ~ '_desc']|raw }}</span>
-                          </label>
-                          <div class="col-lg-{{ colsright }}">
+              {% for group in permissionGroups %}
+                <div class="card mb-4">
+                  <div class="card-header">
+                    <strong>{{ LANG[group.title] }}</strong>
+                    <div class="text-normal small">{{ LANG[group.description] }}</div>
+                  </div>
+                  <div class="card-body">
+                    <div class="table-responsive">
+                      <table class="table table-sm align-middle mb-0">
+                        <thead>
+                          <tr>
+                            <th scope="col"></th>
                             {% for role in roles %}
-                              {% set checked = true %}
-                              {% for page in pages %}
-                                {% if not matrix[page][role.id] %}
-                                  {% set checked = false %}
+                              <th scope="col" class="text-center">{{ role.name }}</th>
+                            {% endfor %}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {% for perm in group.permissions %}
+                            <tr>
+                              <td>
+                                <strong>{{ LANG['perm_' ~ perm ~ '_title'] }}</strong><br>
+                                <span class="text-normal small">{{ LANG['perm_' ~ perm ~ '_desc']|raw }}</span>
+                                {% if requires[perm] is defined %}
+                                  <span class="d-block small text-secondary"><i class="bi bi-link-45deg"></i> {{ LANG.perm_requires }}: {{ requires[perm]|join(', ') }}</span>
                                 {% endif %}
+                              </td>
+                              {% for role in roles %}
+                                <td class="text-center">
+                                  {% set tabindex = tabindex + 1 %}
+                                  {% set inputName = 'chk_' ~ perm ~ '_' ~ role.id %}
+                                  <input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" aria-label="{{ LANG['perm_' ~ perm ~ '_title'] }} ({{ role.name }})" {{ matrix[perm][role.id] ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}>
+                                  {% if conflictTitles[perm][role.id] is defined %}
+                                    <div class="small text-danger mt-1" title="{{ LANG.perm_conflict_missing }}: {{ conflictTitles[perm][role.id]|join(', ') }}">
+                                      <i class="bi bi-exclamation-triangle-fill"></i>
+                                    </div>
+                                  {% endif %}
+                                </td>
                               {% endfor %}
-                              <div class="form-check">
-                                {% set tabindex = tabindex + 1 %}
-                                {% set inputName = 'chk_' ~ key ~ '_' ~ role.id %}
-                                <label><input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" {{ checked ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}>{{ role.name }}</label>
-                              </div>
-                            {% endfor %}
-                          </div>
-                        </div>
-                        <div class="divider">
-                          <hr>
-                        </div>
-                      {% endfor %}
+                            </tr>
+                          {% endfor %}
+                        </tbody>
+                      </table>
                     </div>
-
-                    <!-- Tab: Features -->
-                    <div class="tab-pane fade show" id="panel-features" role="tabpanel" aria-labelledby="tab-features">
-                      {% for fperm in fperms %}
-                        <div class="form-group row">
-                          <label class="col-lg-{{ colsleft }} control-label">
-                            {{ LANG['perm_' ~ fperm ~ '_title'] }}<br>
-                            <span class="text-normal">{{ LANG['perm_' ~ fperm ~ '_desc']|raw }}</span>
-                          </label>
-                          <div class="col-lg-{{ colsright }}">
-                            {% for role in roles %}
-                              <div class="form-check">
-                                {% set tabindex = tabindex + 1 %}
-                                {% set inputName = 'chk_' ~ fperm ~ '_' ~ role.id %}
-                                <label><input class="form-check-input" type="checkbox" name="{{ inputName }}" value="{{ inputName }}" tabindex="{{ tabindex }}" {{ matrix[fperm][role.id] ? 'checked' : '' }} {{ role.id==1 ? 'disabled="disabled"' : '' }}>{{ role.name }}</label>
-                              </div>
-                            {% endfor %}
-                          </div>
-                        </div>
-                        <div class="divider">
-                          <hr>
-                        </div>
-                      {% endfor %}
-                    </div>
-
                   </div>
                 </div>
-              </div>
+              {% endfor %}
 
             {% endif %}
 
@@ -300,4 +334,83 @@
       </form>
     </div>
   </div>
+{% endblock %}
+
+{% block javascripts %}
+  <script type="application/json" id="permission-rules">{{ permissionRules|json_encode|raw }}</script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var data = document.getElementById('permission-rules');
+      if (!data) {
+        return;
+      }
+
+      var rules;
+      try {
+        rules = JSON.parse(data.textContent || '{}');
+      } catch (e) {
+        return;
+      }
+
+      function boxesFor(permission, roleId) {
+        return document.querySelectorAll('input[type="checkbox"][name="chk_' + permission + '_' + roleId + '"]');
+      }
+
+      function isChecked(permission, roleId) {
+        var boxes = boxesFor(permission, roleId);
+        return boxes.length > 0 && boxes[0].checked;
+      }
+
+      function setChecked(permission, roleId, checked) {
+        var boxes = boxesFor(permission, roleId);
+        for (var i = 0; i < boxes.length; i++) {
+          if (!boxes[i].disabled) {
+            boxes[i].checked = checked;
+          }
+        }
+      }
+
+      function apply(permission, roleId, checked, visited) {
+        var key = permission + ':' + roleId;
+        if (visited[key]) {
+          return;
+        }
+        visited[key] = true;
+        setChecked(permission, roleId, checked);
+
+        var rule = rules[permission] || {};
+        if (checked) {
+          // Only expand implied permissions. A missing prerequisite is not
+          // granted here; it is reported as a conflict after saving.
+          (rule.implies || []).forEach(function (implied) {
+            apply(implied, roleId, true, visited);
+          });
+        } else {
+          Object.keys(rules).forEach(function (other) {
+            if (other === permission) {
+              return;
+            }
+            var otherRule = rules[other] || {};
+            var requires  = (otherRule.depends || []).indexOf(permission) !== -1;
+            var includes  = (otherRule.implies || []).indexOf(permission) !== -1;
+            if ((requires || includes) && isChecked(other, roleId)) {
+              apply(other, roleId, false, visited);
+            }
+          });
+        }
+      }
+
+      document.querySelectorAll('input[type="checkbox"][name^="chk_"]').forEach(function (box) {
+        if (box.disabled) {
+          return;
+        }
+        box.addEventListener('change', function () {
+          var match = /^chk_(.+)_(\d+)$/.exec(box.name);
+          if (match) {
+            apply(match[1], match[2], box.checked, {});
+          }
+        });
+      });
+    });
+  </script>
 {% endblock %}

@@ -186,7 +186,7 @@
                             <div class="text-center"><input id="txt_{{ a.id }}_carryover" class="form-control text-center" tabindex="{{ tabindex }}" name="txt_{{ a.id }}_carryover" maxlength="3" value="{{ a.carryover }}"></div>
                           </div>
                           <div class="col-lg-2">
-                            <div class="text-center">{{ a.taken }}</div>
+                            <div class="text-center">{{ a.taken }}{% if a.pending > 0 %} <span class="text-warning" title="{{ LANG.profile_abs_pending }}">(+{{ a.pending }})</span>{% endif %}</div>
                           </div>
                           <div class="col-lg-1">
                             <div class="text-center">{{ a.factor }}</div>

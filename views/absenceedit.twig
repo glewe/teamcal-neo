@@ -114,13 +114,26 @@
             </div>
 
             <div class="mt-4 text-end">
-              <button type="submit" class="btn btn-primary me-2" tabindex="{{ nextTabindex() }}" name="btn_save">{{ LANG.btn_save }}</button>
+              <button type="submit" class="btn btn-primary me-2" tabindex="{{ nextTabindex() }}" name="btn_save" id="btnSaveAbsence">{{ LANG.btn_save }}</button>
               <a href="index.php?action=absences" class="btn btn-secondary" tabindex="{{ nextTabindex() }}">{{ LANG.btn_abs_list }}</a>
             </div>
 
           </div>
         </div>
+
+        <!-- Modal: Save without group assignment -->
+        {{ createModalTop('modalNoGroups', LANG.modal_confirm) }}
+        {{ LANG.abs_confirm_no_groups }}
+        {{ createModalBottom('btn_save', 'warning', LANG.btn_save) }}
       </form>
+      <script>
+        $('#btnSaveAbsence').on('click', function (event) {
+          if ($('#groups option:selected').length === 0) {
+            event.preventDefault();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalNoGroups')).show();
+          }
+        });
+      </script>
     </div>
   </div>
 {% endblock %}

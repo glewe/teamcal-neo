@@ -41,6 +41,7 @@ class AbsenceModel
   public int       $hide_in_profile   = 0;
   public int       $confidential      = 0;
   public int       $takeover          = 0;
+  public int       $pending_coverage  = 1;
 
   private PDO    $db;
   private string $table = '';
@@ -103,7 +104,8 @@ class AbsenceModel
         manager_only,
         hide_in_profile,
         confidential,
-        takeover
+        takeover,
+        pending_coverage
       )' .
       ' VALUES (
           :val1,
@@ -124,7 +126,8 @@ class AbsenceModel
           :val16,
           :val17,
           :val18,
-          :val19
+          :val19,
+          :val20
       )'
     );
 
@@ -149,6 +152,7 @@ class AbsenceModel
     $query->bindParam('val17', $this->hide_in_profile);
     $query->bindParam('val18', $this->confidential);
     $query->bindParam('val19', $this->takeover);
+    $query->bindParam('val20', $this->pending_coverage);
 
     return $query->execute();
   }
@@ -204,6 +208,7 @@ class AbsenceModel
         $this->hide_in_profile   = (int) $row['hide_in_profile'];
         $this->confidential      = (int) $row['confidential'];
         $this->takeover          = (int) $row['takeover'];
+        $this->pending_coverage  = (int) ($row['pending_coverage'] ?? 1);
       }
     }
     return $result;
@@ -218,7 +223,24 @@ class AbsenceModel
   public function getAll(): array {
     $query = $this->db->prepare('SELECT * FROM ' . $this->table . ' ORDER BY name');
     $query->execute();
-    return $query->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+    if ($this->db instanceof \App\Core\AppPdo) {
+      // The whole table is already here: prime the row cache and the
+      // counts_as groups, so get()/getAllSub() add no query per type.
+      $this->primeRows($rows);
+      $subs = [];
+      foreach ($rows as $row) {
+        $countsAs = $row['counts_as'] !== null ? (int) $row['counts_as'] : 0;
+        if ($countsAs > 0) {
+          $subs[$countsAs][] = $row;
+        }
+      }
+      foreach ($rows as $row) {
+        $id = (int) $row['id'];
+        $this->db->cache->set('abssub:' . $this->table . ':' . $id, $subs[$id] ?? []);
+      }
+    }
+    return $rows;
   }
 
   //---------------------------------------------------------------------------
@@ -347,6 +369,25 @@ class AbsenceModel
       }
     }
     return $rc;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Whether open approval requests of an absence type count toward the
+   * coverage rules of the groups (default: yes).
+   *
+   * @param string|int $id Record ID
+   *
+   * @return bool
+   */
+  public function getPendingCoverage(string|int $id = ''): bool {
+    if ($id !== '') {
+      $row = $this->cachedRow($id);
+      if ($row !== null && array_key_exists('pending_coverage', $row)) {
+        return (bool) $row['pending_coverage'];
+      }
+    }
+    return true;
   }
 
   //---------------------------------------------------------------------------
@@ -690,9 +731,10 @@ class AbsenceModel
           manager_only = :val16,
           hide_in_profile = :val17,
           confidential = :val18,
-          takeover = :val19
+          takeover = :val19,
+          pending_coverage = :val20
        WHERE
-          id = :val20');
+          id = :val21');
 
       $countsAs = $this->counts_as !== 0 ? $this->counts_as : null;
 
@@ -715,7 +757,8 @@ class AbsenceModel
       $query->bindParam('val17', $this->hide_in_profile);
       $query->bindParam('val18', $this->confidential);
       $query->bindParam('val19', $this->takeover);
-      $query->bindParam('val20', $id);
+      $query->bindParam('val20', $this->pending_coverage);
+      $query->bindParam('val21', $id);
 
       $result = $query->execute();
     }

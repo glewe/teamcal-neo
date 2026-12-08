@@ -30,9 +30,7 @@ $LANG['abs_allowmonth_comment'] = 'Set an allowance for this absence type per mo
 $LANG['abs_allowweek'] = 'Allowance per Week';
 $LANG['abs_allowweek_comment'] = 'Set an allowance for this absence type per week here. If allowance is set to 0 no limit is assumed.';
 $LANG['abs_approval_required'] = 'Approval required';
-$LANG['abs_approval_required_comment'] = 'Checking this box defines that this absence type requires approval by the group manager, director or administrator.
-      A regular user choosing this absence type in his calendar will receive an error message telling him so. The group manager of this user will receive
-      an e-mail informing him that his approval is required for this request. He can then enter this absence for the user if he approves it.';
+$LANG['abs_approval_required_comment'] = 'Checking this box defines that this absence type requires approval by the group manager or an administrator. When a regular user chooses it in the calendar, the days are not entered. An absence request is filed instead, and the days are entered when a manager approves it. Managers who may decide for the user enter this type directly.';
 $LANG['abs_bgcolor'] = 'Background color';
 $LANG['abs_bgcolor_comment'] = 'This is the background color used for this absence type, independent from symbol or icon. Click into the field to open the color picker.';
 $LANG['abs_bgtrans'] = 'Background transparent';
@@ -43,6 +41,7 @@ $LANG['abs_confidential'] = 'Confidential';
 $LANG['abs_confidential_comment'] = 'Checking this box marks this absence type a "confidential". The public and regular users cannot see this absence
       in the calendar, except it is the regular user\'s own absence. This feature is useful if you want to hide sensitive absence types from regular users. You can also define
       trusted roles in the Calendar Options that will also be able to view these absences.';
+$LANG['abs_confirm_no_groups'] = 'The absence type is not assigned to any group. Are you sure?';
 $LANG['abs_confirm_delete'] = 'Are you sure you want to delete the absence type "%s" ?<br>All existing entries in user templates will be replaced with "Present".';
 $LANG['abs_counts_as'] = 'Counts as';
 $LANG['abs_counts_as_comment'] = 'Select whether taken absences of this type count against the allowance of another absence type.
@@ -70,6 +69,8 @@ $LANG['abs_hide_in_profile_comment'] = 'Checking this box defines that regular u
 $LANG['abs_icon'] = 'Icon';
 $LANG['abs_icon_comment'] = 'The absence type icon is used in the calendar display.';
 $LANG['abs_icon_keyword'] = 'Enter a keyword...';
+$LANG['abs_pending_coverage'] = 'Pending counts toward coverage';
+$LANG['abs_pending_coverage_comment'] = 'With this option on, open requests of this absence type count as absent when the group limits (maximum absent, minimum present) are checked. Switch it off if open requests should not use up the coverage. Only used by types that require approval.';
 $LANG['abs_manager_only'] = 'Group Manager Only';
 $LANG['abs_manager_only_comment'] = 'Checking this box defines that only group managers can set this absence type. Only if the logged in user is the group manager of
       the user who\'s calendar is being edited will this absence type be available.';
@@ -108,4 +109,5 @@ $LANG['absum_absencetype'] = 'Absence Type';
 $LANG['absum_contingent'] = 'Contingent';
 $LANG['absum_contingent_tt'] = 'The Contingent is the result of the Allowance for this year plus the Carryover from last year. Note, that the Carryover value can also be negative.';
 $LANG['absum_taken'] = 'Taken';
+$LANG['absum_pending'] = 'Pending';
 $LANG['absum_remainder'] = 'Remainder';

@@ -149,6 +149,7 @@ $LANG['profile_abs_allowance_tt2'] = 'Persönliche Erlaubnis. Globaler Wert in K
 $LANG['profile_abs_carryover'] = 'übertrag';
 $LANG['profile_abs_carryover_tt'] = 'Das übertragsfeld akzeptiert auch negative Werte. So kann der Verleib für diesen Benutzer für dieses Jahr reduziert werden.';
 $LANG['profile_abs_taken'] = 'Genommen';
+$LANG['profile_abs_pending'] = 'Offen (offene Anträge)';
 $LANG['profile_abs_factor'] = 'Faktor';
 $LANG['profile_abs_remainder'] = 'Verbleib';
 $LANG['profile_calendarMonths'] = 'Kalendermonate';

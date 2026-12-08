@@ -71,6 +71,46 @@
 }
 
 /* --------------------------------------------------------------------------
+ * Dashboard KPI cards. Classic keeps the saturated CoreUI fills; the subtle
+ * scheme swaps in its pastel fills and matching text/border tokens.
+ * -------------------------------------------------------------------------- */
+:root[data-color-scheme="subtle"] .dashboard-kpi--primary {
+  --tcn-kpi-bg: var(--tcn-scheme-primary-bg);
+  --tcn-kpi-text: var(--tcn-scheme-primary-text);
+  --tcn-kpi-icon-bg: var(--tcn-scheme-primary-border);
+  --tcn-kpi-bar: var(--tcn-scheme-primary-text);
+  --tcn-kpi-bar-weekend: var(--tcn-scheme-primary-border);
+  border-color: var(--tcn-scheme-primary-border);
+}
+
+:root[data-color-scheme="subtle"] .dashboard-kpi--warning {
+  --tcn-kpi-bg: var(--tcn-scheme-warning-bg);
+  --tcn-kpi-text: var(--tcn-scheme-warning-text);
+  --tcn-kpi-icon-bg: var(--tcn-scheme-warning-border);
+  --tcn-kpi-bar: var(--tcn-scheme-warning-text);
+  --tcn-kpi-bar-weekend: var(--tcn-scheme-warning-border);
+  border-color: var(--tcn-scheme-warning-border);
+}
+
+:root[data-color-scheme="subtle"] .dashboard-kpi--info {
+  --tcn-kpi-bg: var(--tcn-scheme-info-bg);
+  --tcn-kpi-text: var(--tcn-scheme-info-text);
+  --tcn-kpi-icon-bg: var(--tcn-scheme-info-border);
+  --tcn-kpi-bar: var(--tcn-scheme-info-text);
+  --tcn-kpi-bar-weekend: var(--tcn-scheme-info-border);
+  border-color: var(--tcn-scheme-info-border);
+}
+
+:root[data-color-scheme="subtle"] .dashboard-kpi--success {
+  --tcn-kpi-bg: var(--tcn-scheme-success-bg);
+  --tcn-kpi-text: var(--tcn-scheme-success-text);
+  --tcn-kpi-icon-bg: var(--tcn-scheme-success-border);
+  --tcn-kpi-bar: var(--tcn-scheme-success-text);
+  --tcn-kpi-bar-weekend: var(--tcn-scheme-success-border);
+  border-color: var(--tcn-scheme-success-border);
+}
+
+/* --------------------------------------------------------------------------
  * Solid buttons. Outline and link buttons keep their own styling.
  * -------------------------------------------------------------------------- */
 :root[data-color-scheme="subtle"] .btn-primary {

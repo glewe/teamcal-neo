@@ -189,10 +189,12 @@ class RemainderController extends BaseController
         if (!$abs['counts_as_present']) {
           $taken = $this->absenceService->countAbsence($user['username'], (string) $abs['id'], $countFrom, $countTo, false, false);
         }
-        $remainder = $allowance + $carryover - ($taken * $abs['factor']);
+        $pending   = $abs['counts_as_present'] ? 0.0 : $this->absenceRequestService->pendingDays($user['username'], (int) $abs['id'], (string) $this->viewData['year']);
+        $remainder = $allowance + $carryover - ($taken * $abs['factor']) - $pending;
 
         $this->viewData['users'][$i]['absences'][$abs['id']] = [
           'taken'          => $taken,
+          'pending'        => $pending,
           'totalAllowance' => $totalAllowance,
           'remainder'      => $remainder
         ];

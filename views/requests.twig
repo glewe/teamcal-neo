@@ -1,0 +1,266 @@
+{% extends "layout.twig" %}
+
+{% block content %}
+  <!-- ====================================================================
+    view.requests
+    -->
+  <div class="container content">
+
+    <div class="col-lg-12">
+      {% if showAlert and showAlerts != "none" and (showAlerts == "all" or (showAlerts == "warnings" and (alertData.type == "warning" or alertData.type == "danger"))) %}
+        {{ createAlertBox(alertData)|raw }}
+      {% endif %}
+
+      {% set tabindex = 0 %}
+      {% set showUser = tab != 'mine' %}
+      {% set statusBadge = { requested: 'warning', approved: 'success', declined: 'danger', cancelled: 'secondary' } %}
+
+      <div class="card">
+        <div class="card-header text-bg-{{ CONF.controllers[controller].panelColor }}">
+          <i class="{{ CONF.controllers[controller].faIcon }} fa-lg me-3"></i>
+          {{ LANG.req_title }}
+          {% if configModel.read('pageHelp') %}
+            <a href="{{ CONF.controllers[controller].docurl }}" target="_blank" class="float-end" style="color:inherit;">
+              <i class="bi bi-question-circle-fill bi-lg"></i>
+            </a>
+          {% endif %}
+        </div>
+        <div class="card-body">
+
+          <ul class="nav nav-tabs mb-3">
+            {% if isDecider %}
+              <li class="nav-item">
+                <a class="nav-link{{ tab == 'pending' ? ' active' }}" href="index.php?action={{ controller }}&amp;tab=pending">
+                  {{ LANG.req_tab_pending }}
+                  {% if pendingCount > 0 %}<span class="badge rounded-pill text-bg-danger">{{ pendingCount }}</span>{% endif %}
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link{{ tab == 'history' ? ' active' }}" href="index.php?action={{ controller }}&amp;tab=history">{{ LANG.req_tab_history }}</a>
+              </li>
+            {% endif %}
+            <li class="nav-item">
+              <a class="nav-link{{ tab == 'mine' ? ' active' }}" href="index.php?action={{ controller }}&amp;tab=mine">
+                {{ LANG.req_tab_mine }}
+                {% if myOpenCount > 0 %}<span class="badge rounded-pill text-bg-warning">{{ myOpenCount }}</span>{% endif %}
+              </a>
+            </li>
+          </ul>
+
+          {# Filter: a GET form, it changes nothing #}
+          <form class="row g-2 mb-3" action="index.php" method="get" accept-charset="utf-8">
+            <input type="hidden" name="action" value="{{ controller }}">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            {% if tab != 'mine' %}
+              <div class="col-lg-2">
+                <label for="selGroup" class="form-label">{{ LANG.group }}</label>
+                <select class="form-select" name="group" id="selGroup" tabindex="{{ nextTabindex() }}">
+                  <option value="0">{{ LANG.req_all_groups }}</option>
+                  {% for group in groups %}
+                    <option value="{{ group.id }}"{{ group.id == filter.group ? ' selected' }}>{{ group.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-lg-2">
+                <label for="selUser" class="form-label">{{ LANG.user }}</label>
+                <select class="form-select" name="user" id="selUser" tabindex="{{ nextTabindex() }}">
+                  <option value="">{{ LANG.req_all_users }}</option>
+                  {% for user in users %}
+                    <option value="{{ user.username }}"{{ user.username == filter.user ? ' selected' }}>{{ user.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endif %}
+            <div class="col-lg-2">
+              <label for="selAbsence" class="form-label">{{ LANG.req_col_type }}</label>
+              <select class="form-select" name="absence" id="selAbsence" tabindex="{{ nextTabindex() }}">
+                <option value="0">{{ LANG.req_all_types }}</option>
+                {% for type in absenceTypes %}
+                  <option value="{{ type.id }}"{{ type.id == filter.absence ? ' selected' }}>{{ type.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% if tab != 'pending' %}
+              <div class="col-lg-2">
+                <label for="selStatus" class="form-label">{{ LANG.req_col_status }}</label>
+                <select class="form-select" name="status" id="selStatus" tabindex="{{ nextTabindex() }}">
+                  <option value="">{{ LANG.req_all_statuses }}</option>
+                  {% for status in (tab == 'mine' ? ['requested', 'approved', 'declined', 'cancelled'] : ['approved', 'declined', 'cancelled']) %}
+                    <option value="{{ status }}"{{ status == filter.status ? ' selected' }}>{{ attribute(LANG, 'req_status_' ~ status) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endif %}
+            <div class="col-lg-2">
+              <label for="txtFrom" class="form-label">{{ LANG.from }}</label>
+              <input class="form-control" type="text" name="from" id="txtFrom" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" value="{{ filter.from }}" tabindex="{{ nextTabindex() }}">
+            </div>
+            <div class="col-lg-2">
+              <label for="txtTo" class="form-label">{{ LANG.to }}</label>
+              <input class="form-control" type="text" name="to" id="txtTo" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" value="{{ filter.to }}" tabindex="{{ nextTabindex() }}">
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-primary" tabindex="{{ nextTabindex() }}">{{ LANG.btn_filter }}</button>
+              <a href="index.php?action={{ controller }}&amp;tab={{ tab }}" class="btn btn-secondary" tabindex="{{ nextTabindex() }}">{{ LANG.btn_reset }}</a>
+            </div>
+          </form>
+          <script>
+            $(function () {
+              $("#txtFrom, #txtTo").datepicker({changeMonth: true, changeYear: true, dateFormat: "yy-mm-dd"});
+            });
+          </script>
+          {% if filter.invalid %}
+            <div class="alert alert-warning py-2">{{ LANG.req_alert_filter_invalid }}</div>
+          {% endif %}
+
+          <form id="requestsForm" class="form-control-horizontal" action="index.php?{{ session.query_string|e('html_attr') }}" method="post" target="_self" accept-charset="utf-8">
+            <input name="csrf_token" type="hidden" value="{{ csrf_token }}">
+            <input name="hidden_id" id="hiddenId" type="hidden" value="">
+
+            {% set anyDecidable = false %}
+            {% for row in rows %}{% if row.canDecide %}{% set anyDecidable = true %}{% endif %}{% endfor %}
+
+            {% if tab == 'pending' and anyDecidable %}
+              <div class="mb-2">
+                <button type="button" class="btn btn-success" tabindex="{{ nextTabindex() }}" data-bs-toggle="modal" data-bs-target="#modalBulkApprove">{{ LANG.req_btn_approve_selected }}</button>
+                <button type="button" class="btn btn-danger" tabindex="{{ nextTabindex() }}" data-bs-toggle="modal" data-bs-target="#modalBulkDecline">{{ LANG.req_btn_decline_selected }}</button>
+              </div>
+            {% endif %}
+
+            {% if rows is empty %}
+              <p class="text-body-secondary mb-0">{{ tab == 'pending' ? LANG.req_none_pending : LANG.req_none }}</p>
+            {% else %}
+              <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle" id="requestsTable">
+                  <thead>
+                    <tr>
+                      {% if tab == 'pending' and anyDecidable %}
+                        <th style="width:1%"><input class="form-check-input" type="checkbox" id="chkAll" title="{{ LANG.req_select_all }}" aria-label="{{ LANG.req_select_all }}"></th>
+                      {% endif %}
+                      {% if showUser %}<th>{{ LANG.req_col_user }}</th>{% endif %}
+                      <th>{{ LANG.req_col_type }}</th>
+                      <th>{{ LANG.req_col_period }}</th>
+                      <th class="text-end">{{ LANG.req_col_days }}</th>
+                      <th>{{ LANG.req_col_requested }}</th>
+                      {% if tab != 'pending' %}
+                        <th>{{ LANG.req_col_status }}</th>
+                        <th>{{ LANG.req_col_decision }}</th>
+                      {% endif %}
+                      <th>{{ LANG.req_col_actions }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for row in rows %}
+                      <tr>
+                        {% if tab == 'pending' and anyDecidable %}
+                          <td>{% if row.canDecide %}<input class="form-check-input row-check" type="checkbox" name="chk_ids[]" value="{{ row.id }}" aria-label="{{ row.name }}">{% endif %}</td>
+                        {% endif %}
+                        {% if showUser %}<td>{{ row.name }}</td>{% endif %}
+                        <td>
+                          {% if row.icon is not empty %}
+                            <i class="{{ row.icon }}" style="color:#{{ row.color }}; background-color:#{{ row.bgcolor }}; border:1px solid #333333; width:30px; height:30px; text-align:center; padding:6px 4px 3px 4px; margin-right:8px;"></i>
+                          {% endif %}
+                          {{ row.absence }}
+                          {% if row.kind == 'cancel' %}<span class="badge text-bg-info ms-1" title="{{ LANG.req_cancel_of }}">{{ LANG.req_kind_cancel }}</span>{% endif %}
+                          {% if row.note is not empty %}<div class="small text-body-secondary">{{ row.note }}</div>{% endif %}
+                        </td>
+                        <td class="text-nowrap">{{ row.start }}{% if row.end != row.start %} &ndash; {{ row.end }}{% endif %}</td>
+                        <td class="text-end">{{ row.days }}</td>
+                        <td class="text-nowrap">{{ row.requestedAt }}{% if row.requestedBy is not empty and row.requestedBy != row.username %}<div class="small text-body-secondary">{{ LANG.req_requested_by|replace({'%1%': row.requestedBy}) }}</div>{% endif %}</td>
+                        {% if tab != 'pending' %}
+                          <td><span class="badge text-bg-{{ statusBadge[row.status] }}">{{ attribute(LANG, 'req_status_' ~ row.status) }}</span></td>
+                          <td>
+                            {% if row.decidedBy is not empty %}{{ row.decidedBy }}{% if row.decidedAt is not empty %} <span class="small text-body-secondary">{{ row.decidedAt }}</span>{% endif %}{% endif %}
+                            {% if row.reason is not empty %}<div class="small">{{ row.reason }}</div>{% endif %}
+                          </td>
+                        {% endif %}
+                        <td class="text-nowrap">
+                          {% if row.canDecide %}
+                            <button type="button" class="btn btn-success btn-sm request-approve" tabindex="{{ nextTabindex() }}" data-id="{{ row.id }}" data-who="{{ row.name }}" data-bs-toggle="modal" data-bs-target="#modalApprove">{{ LANG.req_btn_approve }}</button>
+                            <button type="button" class="btn btn-danger btn-sm request-decline" tabindex="{{ nextTabindex() }}" data-id="{{ row.id }}" data-who="{{ row.name }}" data-bs-toggle="modal" data-bs-target="#modalDecline">{{ LANG.req_btn_decline }}</button>
+                          {% endif %}
+                          {% if row.canWithdraw %}
+                            <button type="submit" class="btn btn-secondary btn-sm" tabindex="{{ nextTabindex() }}" name="btn_cancel" value="{{ row.id }}">{{ LANG.req_btn_withdraw }}</button>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm" tabindex="{{ nextTabindex() }}" name="btn_cancel_edit" value="{{ row.id }}">{{ LANG.req_btn_withdraw_edit }}</button>
+                          {% endif %}
+                          {% if row.again is not empty %}
+                            <a class="btn btn-outline-primary btn-sm" tabindex="{{ nextTabindex() }}" href="{{ row.again }}">{{ LANG.req_btn_again }}</a>
+                          {% endif %}
+                        </td>
+                      </tr>
+                      {% if row.warnings is not empty %}
+                        <tr class="table-warning">
+                          <td colspan="20" class="small">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i><strong>{{ LANG.req_warning_title }}</strong>
+                            <ul class="mb-0">
+                              {% for warning in row.warnings %}<li>{{ warning }}</li>{% endfor %}
+                            </ul>
+                          </td>
+                        </tr>
+                      {% endif %}
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% endif %}
+
+            {% if isDecider %}
+            <!-- Modal: Approve -->
+            {{ createModalTop('modalApprove', LANG.req_modal_approve) }}
+            <p id="modalApproveWho" class="fw-bold"></p>
+            <label for="txtApproveReason" class="form-label">{{ LANG.req_reason_optional }}</label>
+            <textarea class="form-control" name="txt_reason" id="txtApproveReason" rows="3" maxlength="255"></textarea>
+            {{ createModalBottom('btn_approve', 'success', LANG.req_btn_approve) }}
+
+            <!-- Modal: Decline -->
+            {{ createModalTop('modalDecline', LANG.req_modal_decline) }}
+            <p id="modalDeclineWho" class="fw-bold"></p>
+            <label for="txtDeclineReason" class="form-label">{{ LANG.req_reason_required }}</label>
+            <textarea class="form-control" name="txt_decline_reason" id="txtDeclineReason" rows="3" maxlength="255"></textarea>
+            <div class="form-text">{{ LANG.req_modal_decline_help }}</div>
+            {{ createModalBottom('btn_decline', 'danger', LANG.req_btn_decline) }}
+
+            <!-- Modal: Bulk approve -->
+            {{ createModalTop('modalBulkApprove', LANG.req_modal_bulk_approve) }}
+            <label for="txtBulkApproveReason" class="form-label">{{ LANG.req_reason_optional }}</label>
+            <textarea class="form-control" name="txt_bulk_approve_reason" id="txtBulkApproveReason" rows="3" maxlength="255"></textarea>
+            <div class="form-text">{{ LANG.req_modal_bulk_help }}</div>
+            {{ createModalBottom('btn_bulk_approve', 'success', LANG.req_btn_approve_selected) }}
+
+            <!-- Modal: Bulk decline -->
+            {{ createModalTop('modalBulkDecline', LANG.req_modal_bulk_decline) }}
+            <label for="txtBulkDeclineReason" class="form-label">{{ LANG.req_reason_required }}</label>
+            <textarea class="form-control" name="txt_bulk_decline_reason" id="txtBulkDeclineReason" rows="3" maxlength="255"></textarea>
+            <div class="form-text">{{ LANG.req_modal_bulk_help }}</div>
+            {{ createModalBottom('btn_bulk_decline', 'danger', LANG.req_btn_decline_selected) }}
+            {% endif %}
+
+          </form>
+
+          <script>
+            document.addEventListener('DOMContentLoaded', function () {
+              var form = document.getElementById('requestsForm');
+              function open(buttonClass, whoId) {
+                form.querySelectorAll(buttonClass).forEach(function (button) {
+                  button.addEventListener('click', function () {
+                    document.getElementById('hiddenId').value = button.getAttribute('data-id');
+                    document.getElementById(whoId).textContent = button.getAttribute('data-who');
+                  });
+                });
+              }
+              open('.request-approve', 'modalApproveWho');
+              open('.request-decline', 'modalDeclineWho');
+              var all = document.getElementById('chkAll');
+              if (all) {
+                all.addEventListener('change', function () {
+                  form.querySelectorAll('.row-check').forEach(function (box) { box.checked = all.checked; });
+                });
+              }
+            });
+          </script>
+
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

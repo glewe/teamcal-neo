@@ -17,4 +17,5 @@ $LANG['rem_legend'] = 'Légende';
 $LANG['rem_legend_taken'] = 'Pris';
 $LANG['rem_legend_allowance'] = 'Allocation';
 $LANG['rem_legend_remainder'] = 'Reste';
+$LANG['rem_legend_pending'] = 'En attente';
 $LANG['rem_year_comment'] = 'Sélectionnez l\'année pour ce résumé.';

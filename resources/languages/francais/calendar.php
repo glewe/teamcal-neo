@@ -15,6 +15,8 @@ if (!defined('VALID_ROOT')) {
 $LANG['cal_title'] = 'Calendrier %s-%s (Région : %s)';
 $LANG['cal_tt_absent'] = 'Absent';
 $LANG['cal_tt_anotherabsence'] = 'Autre absence';
+$LANG['cal_tt_pending'] = '%1% (en attente d\'approbation)';
+$LANG['cal_tt_pending_cancel'] = '%1% (annulation en attente d\'approbation)';
 $LANG['cal_tt_backward'] = 'Reculer d\'un mois...';
 $LANG['cal_tt_clicktoedit'] = 'Cliquer pour modifier...';
 $LANG['cal_tt_forward'] = 'Avancer d\'un mois...';
@@ -66,6 +68,7 @@ $LANG['caledit_alert_update_all'] = 'Toutes les absences ont été acceptées et
 $LANG['caledit_alert_update_group'] = 'Les absences de groupe ont été définies pour tous les utilisateurs du groupe.';
 $LANG['caledit_alert_update_group_cleared'] = 'Les absences de groupe ont été effacées pour tous les utilisateurs du groupe.';
 $LANG['caledit_alert_update_partial'] = 'Certaines absences n\'ont pas été acceptées car elles violent les restrictions définies par la direction. Les demandes suivantes ont été refusées :';
+$LANG['caledit_alert_update_requested'] = '%1% demande(s) d\'approbation envoyée(s). Votre responsable en décide ; les jours apparaîtront dans le calendrier une fois approuvés.';
 $LANG['caledit_alert_update_none'] = 'Les absences n\'ont pas été acceptées car les absences demandées violent les restrictions définies par la direction. Le calendrier n\'a pas été mis à jour.';
 $LANG['caledit_clearAbsence'] = 'Effacer';
 $LANG['caledit_clearAbsences'] = 'Effacer les absences';

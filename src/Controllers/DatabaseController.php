@@ -104,6 +104,7 @@ class DatabaseController extends BaseController
           }
           if (isset($_POST['chk_cleanTemplates'])) {
             $this->absenceDayModel->deleteBefore($cleanBeforeYear, $cleanBeforeMonth);
+            $this->absenceRequestModel->deleteBefore($cleanBeforeYear, $cleanBeforeMonth);
           }
           if (isset($_POST['chk_daynoteRegions'])) {
             $daynotes = $this->daynoteModel->getAllRegionless();
@@ -128,6 +129,7 @@ class DatabaseController extends BaseController
             $this->userOptionModel->deleteAll();
             $this->daynoteModel->deleteAll();
             $this->absenceDayModel->deleteAll();
+            $this->absenceRequestModel->deleteAll();
             $this->allowanceModel->deleteAll();
             $this->logModel->logEvent("logDatabase", $this->userLoggedIn->username, "log_db_delete_users");
           }

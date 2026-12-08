@@ -17,6 +17,10 @@ if (!defined('VALID_ROOT')) {
 //
 $LANG['log_abs_created'] = 'Abwesenheitstyp angelegt: ';
 $LANG['log_abs_deleted'] = 'Abwesenheitstyp gelöscht: ';
+$LANG['log_request_requested'] = 'Abwesenheitsantrag gestellt: ';
+$LANG['log_request_approved'] = 'Abwesenheitsantrag genehmigt: ';
+$LANG['log_request_declined'] = 'Abwesenheitsantrag abgelehnt: ';
+$LANG['log_request_cancelled'] = 'Abwesenheitsantrag zurückgezogen: ';
 $LANG['log_abs_updated'] = 'Abwesenheitstyp aktualisiert: ';
 $LANG['log_cal_grp_tpl_chg'] = 'Gruppenkalender geändert: ';
 $LANG['log_cal_tplusr_def_tpl'] = 'Template-Benutzerkalender erstellt: ';
@@ -110,6 +114,8 @@ $LANG['log_perm_changed'] = 'Benachrichtigungsschema geändert: ';
 $LANG['log_perm_created'] = 'Benachrichtigungsschema angelegt: ';
 $LANG['log_perm_deleted'] = 'Benachrichtigungsschema gelöscht: ';
 $LANG['log_perm_reset'] = 'Benachrichtigungsschema zurückgesetzt: ';
+$LANG['log_perm_repaired'] = 'Berechtigungsschema repariert: ';
+$LANG['log_perm_conflicts'] = 'Konflikte im Berechtigungsschema behoben: ';
 $LANG['log_region_created'] = 'Region angelegt: ';
 $LANG['log_region_deleted'] = 'Region gelöscht: ';
 $LANG['log_region_ical'] = 'iCal Datei "';

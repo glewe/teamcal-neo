@@ -22,6 +22,7 @@ $LANG['profile_abs_factor'] = 'Facteur';
 $LANG['profile_abs_name'] = 'Type d\'absence';
 $LANG['profile_abs_remainder'] = 'Reste';
 $LANG['profile_abs_taken'] = 'Pris';
+$LANG['profile_abs_pending'] = 'En attente (demandes ouvertes)';
 $LANG['profile_alert_archive_user'] = 'L\'utilisateur a été archivé.';
 $LANG['profile_alert_archive_user_failed'] = 'L\'utilisateur existe déjà dans les archives.';
 $LANG['profile_alert_create'] = 'Créer un profil utilisateur';

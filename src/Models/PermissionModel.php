@@ -118,6 +118,9 @@ class PermissionModel
   /**
    * Retrieves all permissions for a given scheme.
    *
+   * Permission names are returned in lower case so the preloaded list compares
+   * the same way as the case-insensitive matrix used by isAllowed().
+   *
    * @param string $scheme The name of the permission scheme.
    *
    * @return array<int, array<string, string>> An array of permissions associated with the given scheme.
@@ -132,12 +135,50 @@ class PermissionModel
     if ($result) {
       while ($row = $query->fetch()) {
         $records[] = [
-          'permission' => $row['permission'],
+          'permission' => strtolower((string) $row['permission']),
           'role'       => $row['role'],
         ];
       }
     }
     return $records;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
+   * Find the permission/role rows a scheme does not have yet.
+   *
+   * Used to repair a scheme that was created before a permission was added.
+   * Permission names are compared in lower case, like getPermissions() and
+   * the cached isAllowed() matrix.
+   *
+   * @param string   $scheme      Name of the permission scheme
+   * @param string[] $permissions Permission keys that must exist
+   * @param int[]    $roleIds     Role ids that must exist for each permission
+   *
+   * @return array<int, array{permission: string, role: int}> Missing rows
+   */
+  public function getMissingPermissions(string $scheme, array $permissions, array $roleIds): array {
+    $existing = [];
+    $query    = $this->db->prepare("SELECT permission, role_id FROM {$this->table} WHERE scheme = :scheme");
+    $query->bindParam('scheme', $scheme, \PDO::PARAM_STR);
+    $result = $query->execute();
+    if ($result) {
+      while ($row = $query->fetch()) {
+        $existing[strtolower((string) $row['permission'])][(int) $row['role_id']] = true;
+      }
+    }
+
+    $missing = [];
+    foreach ($permissions as $permission) {
+      $permission = strtolower($permission);
+      foreach ($roleIds as $roleId) {
+        $roleId = (int) $roleId;
+        if (!isset($existing[$permission][$roleId])) {
+          $missing[] = ['permission' => $permission, 'role' => $roleId];
+        }
+      }
+    }
+    return $missing;
   }
 
   //---------------------------------------------------------------------------

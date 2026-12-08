@@ -44,6 +44,24 @@ trait CachedRows
 
   //---------------------------------------------------------------------------
   /**
+   * Seeds the request cache from rows that were read for another purpose, so
+   * cachedRow()/cachedRows() do not read the same table again.
+   *
+   * @param array<int, array<string, mixed>> $rows Rows with an id column
+   */
+  public function primeRows(array $rows): void {
+    if (!$this->db instanceof AppPdo) {
+      return;
+    }
+    $byId = [];
+    foreach ($rows as $row) {
+      $byId[(int) $row['id']] = $row;
+    }
+    $this->db->cache->set('rows:' . $this->table, $byId);
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * All rows of the table keyed by id (application connection only).
    *
    * @return array<int, array<string, mixed>>

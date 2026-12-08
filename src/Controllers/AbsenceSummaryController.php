@@ -102,6 +102,7 @@ class AbsenceSummaryController extends BaseController
           $subsummary           = $this->absenceService->getAbsenceSummary($caluser, (string) $subabs['id'], (string) $viewData['year']);
           $subabs['contingent'] = $subsummary['totalallowance'];
           $subabs['taken']      = $subsummary['taken'];
+          $subabs['pending']    = $subsummary['pending'];
           $subabs['remainder']  = $subsummary['remainder'];
           $subabsences[]        = $subabs;
         }
@@ -116,6 +117,7 @@ class AbsenceSummaryController extends BaseController
         'name'        => $abs['name'],
         'contingent'  => $summary['totalallowance'],
         'taken'       => $summary['taken'],
+        'pending'     => $summary['pending'],
         'remainder'   => $summary['remainder'],
         'subabsences' => $subabsences
       ];

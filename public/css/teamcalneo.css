@@ -1063,6 +1063,15 @@ ul.timeline h6 {
   text-overflow: ellipsis;
 }
 
+.sidebar-link .sidebar-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+html.sidebar-narrow .tcn-sidebar .sidebar-badge {
+  display: none;
+}
+
 .sidebar-link:hover {
   color: var(--bs-emphasis-color);
   background-color: var(--bs-secondary-bg);
@@ -1330,6 +1339,380 @@ div.dt-container .dt-layout-table > .dt-layout-full {
 @media print {
   .tcn-content,
   div.dt-container .dt-layout-table > .dt-layout-full {
+    overflow: visible;
+  }
+}
+
+/**
+ * ----------------------------------------------------------------------------
+ * Home dashboard
+ * ----------------------------------------------------------------------------
+ */
+
+/* The logged-in home page always uses the available content width. It
+   deliberately has no .container/.container-fluid class, so
+   public/js/width-modes.js does not switch it with the user's saved width
+   preference. The public welcome variant below keeps the original .container
+   width and is stretched to fill the content height. */
+.dashboard-page {
+  width: 100%;
+}
+
+/* The public welcome page keeps the pre-dashboard .container width (the width
+   switcher still applies) and the welcome card grows to fill the content area,
+   so the page does not look empty above the footer. Long admin-authored text
+   scrolls inside the card. */
+.tcn-content:has(> .dashboard-page--public) {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard-page--public {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  margin-inline: auto;
+}
+
+.dashboard-page--public .dashboard-welcome-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dashboard-page--public .dashboard-welcome-card .card-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dashboard-page--public .dashboard-welcome {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+/* Panel/canvas contrast, in the spirit of CoreUI and Tabler:
+   - light mode: the canvas is a darker neutral, cards stay white;
+   - dark mode: the canvas is darker than the cards, cards step up in tone. */
+:root {
+  --tcn-dashboard-canvas: var(--bs-secondary-bg);
+  --tcn-dashboard-panel: var(--bs-body-bg);
+}
+
+:root[data-bs-theme="dark"] {
+  --tcn-dashboard-canvas: var(--bs-body-bg);
+  --tcn-dashboard-panel: var(--bs-secondary-bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-bs-theme="auto"] {
+    --tcn-dashboard-canvas: #212529;
+    --tcn-dashboard-panel: #343a40;
+  }
+}
+
+/* Cover the main content padding, not just the dashboard div. */
+.tcn-content:has(> .dashboard-page) {
+  background-color: var(--tcn-dashboard-canvas);
+}
+
+.dashboard-page {
+  background-color: var(--tcn-dashboard-canvas);
+}
+
+/* Bootstrap's .card declares --bs-card-bg on the card itself, so it has to be
+   overridden there; setting it only on .dashboard-page would be inherited and
+   lose against the card's own declaration. */
+.dashboard-page .card {
+  --bs-card-bg: var(--tcn-dashboard-panel);
+  --bs-card-cap-bg: var(--tcn-dashboard-panel);
+}
+
+/* Ten text lines, then scroll: the welcome text is admin-authored HTML and can
+   be long, but it must not push the figures below the fold. */
+.dashboard-welcome {
+  --dashboard-welcome-lines: 10;
+  --dashboard-welcome-line-height: 1.5;
+  line-height: var(--dashboard-welcome-line-height);
+  max-height: calc(var(--dashboard-welcome-lines) * var(--dashboard-welcome-line-height) * 1rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.dashboard-welcome:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+.dashboard-welcome > :last-child {
+  margin-bottom: 0;
+}
+
+.dashboard-card {
+  border: 1px solid var(--bs-border-color-translucent);
+  box-shadow: 0 .125rem .5rem rgba(0, 0, 0, .06);
+}
+
+.dashboard-card .card-header {
+  border-bottom: 1px solid var(--bs-border-color);
+}
+
+/* CoreUI-style KPI strip. The color variables are scheme hooks: Classic keeps
+   the saturated CoreUI fills, while the subtle scheme swaps in its pastel
+   fills/text/border tokens (see scheme-subtle.css). The gradient starts from
+   the base fill at the top-left (where the text sits) and darkens toward the
+   bottom-right, so it is clearly visible without reducing text contrast. */
+.dashboard-kpi {
+  --tcn-kpi-bg: var(--bs-primary);
+  --tcn-kpi-gradient: linear-gradient(155deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, .38) 100%);
+  --tcn-kpi-text: #fff;
+  --tcn-kpi-icon-bg: rgba(255, 255, 255, .2);
+  --tcn-kpi-bar: rgba(255, 255, 255, .8);
+  --tcn-kpi-bar-weekend: rgba(255, 255, 255, .35);
+  background-color: var(--tcn-kpi-bg);
+  background-image: var(--tcn-kpi-gradient);
+  color: var(--tcn-kpi-text);
+}
+
+.dashboard-kpi--warning {
+  --tcn-kpi-bg: var(--bs-warning);
+  --tcn-kpi-text: #000;
+  --tcn-kpi-icon-bg: rgba(0, 0, 0, .12);
+  --tcn-kpi-bar: rgba(0, 0, 0, .4);
+  --tcn-kpi-bar-weekend: rgba(0, 0, 0, .18);
+}
+
+.dashboard-kpi--info {
+  --tcn-kpi-bg: var(--bs-info);
+  --tcn-kpi-text: #000;
+  --tcn-kpi-icon-bg: rgba(0, 0, 0, .12);
+  --tcn-kpi-bar: rgba(0, 0, 0, .4);
+  --tcn-kpi-bar-weekend: rgba(0, 0, 0, .18);
+}
+
+.dashboard-kpi--success {
+  --tcn-kpi-bg: #146c43; /* darker success so white text keeps AA contrast */
+}
+
+.dashboard-kpi .dashboard-kpi-label,
+.dashboard-kpi .dashboard-kpi-meta {
+  color: inherit;
+}
+
+.dashboard-kpi .dashboard-kpi-icon {
+  background-color: var(--tcn-kpi-icon-bg);
+  color: inherit;
+}
+
+.dashboard-kpi .dashboard-spark-bar {
+  background-color: var(--tcn-kpi-bar);
+  opacity: 1;
+}
+
+.dashboard-kpi .dashboard-spark-bar.is-weekend {
+  background-color: var(--tcn-kpi-bar-weekend);
+}
+
+.dashboard-kpi .dashboard-spark-bar.is-holiday {
+  background-color: var(--bs-warning);
+  opacity: .95;
+}
+
+.dashboard-kpi-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-kpi-head > div {
+  min-width: 0;
+}
+
+.dashboard-kpi-label {
+  overflow: hidden;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bs-secondary-color);
+}
+
+.dashboard-kpi-value {
+  margin-top: .15rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.dashboard-kpi-value--text {
+  margin-top: .4rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.dashboard-kpi-meta {
+  overflow: hidden;
+  font-size: .8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bs-secondary-color);
+}
+
+.dashboard-kpi-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.1rem;
+  border-radius: .75rem;
+}
+
+.dashboard-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: .2rem;
+  height: 1.75rem;
+  margin-top: .85rem;
+}
+
+.dashboard-spark-bar {
+  flex: 1 1 0;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--bs-primary);
+  opacity: .65;
+  cursor: help;
+}
+
+.dashboard-spark-bar:focus-visible {
+  outline: 2px solid var(--tcn-kpi-text, var(--bs-emphasis-color));
+  outline-offset: 2px;
+}
+
+.dashboard-spark-bar.is-weekend {
+  background-color: var(--bs-secondary-color);
+}
+
+.dashboard-spark-bar.is-holiday {
+  background-color: var(--bs-warning);
+  opacity: .8;
+}
+
+.dashboard-chart {
+  position: relative;
+  width: 100%;
+  height: 210px;
+}
+
+.dashboard-chart--doughnut {
+  height: 190px;
+}
+
+.dashboard-chart--stacked {
+  height: 200px;
+}
+
+.dashboard-chart--trend {
+  height: 200px;
+}
+
+.dashboard-scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.dashboard-who-person {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .5rem;
+}
+
+.dashboard-avatar {
+  flex: 0 0 auto;
+}
+
+.dashboard-avatar img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background-color: var(--bs-secondary-bg);
+  object-fit: cover;
+}
+
+.dashboard-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard-timeline-item {
+  position: relative;
+  margin-left: .4rem;
+  padding: 0 0 1rem 1.35rem;
+  border-left: 2px solid var(--bs-border-color);
+}
+
+.dashboard-timeline-item:last-child {
+  padding-bottom: 0;
+  border-left-color: transparent;
+}
+
+.dashboard-timeline-item::before {
+  position: absolute;
+  top: .25rem;
+  left: -.42rem;
+  width: .72rem;
+  height: .72rem;
+  border-radius: 50%;
+  background-color: var(--bs-primary);
+  content: "";
+}
+
+@media (max-width: 575.98px) {
+  .dashboard-chart {
+    height: 180px;
+  }
+
+  .dashboard-chart--doughnut,
+  .dashboard-chart--stacked {
+    height: 170px;
+  }
+}
+
+@media print {
+  .tcn-content:has(> .dashboard-page),
+  .dashboard-page {
+    background-color: transparent;
+  }
+
+  .dashboard-card,
+  .dashboard-welcome-card {
+    border-color: var(--bs-border-color);
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+  }
+
+  .dashboard-chart,
+  .dashboard-scroll {
+    break-inside: avoid;
+  }
+
+  .dashboard-welcome {
+    max-height: none;
     overflow: visible;
   }
 }
