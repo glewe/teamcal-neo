@@ -637,7 +637,8 @@ if (L_USER) {
   }
 
   $userlang = $userOptionModel->read($userLoggedIn->username, 'language');
-  if ($userlang != "default") {
+  // false: the user has no language option, so the default language stays
+  if ($userlang && $userlang != "default") {
     $language = $userlang;
   }
 }
@@ -852,6 +853,7 @@ $router->add('database', 'App\Controllers\DatabaseController');
 $router->add('dataprivacy', 'App\Controllers\DataprivacyController');
 $router->add('daynote', 'App\Controllers\DaynoteController');
 $router->add('declination', 'App\Controllers\DeclinationController');
+$router->add('download', 'App\Controllers\DownloadController');
 $router->add('groupcalendaredit', 'App\Controllers\GroupCalendarEditController');
 $router->add('groupedit', 'App\Controllers\GroupEditController');
 $router->add('groups', 'App\Controllers\GroupsController');

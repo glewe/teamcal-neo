@@ -127,6 +127,12 @@ class AttachmentsController extends BaseController
     $UPL->the_file          = $safeFileName;
     $UPL->http_error        = $_FILES['file_image']['error'] ?? 0;
 
+    // Must be checked before uploadFile(), which overwrites a file of the same name
+    if ($safeFileName !== '' && $this->isForeignFile($safeFileName, $uplDir)) {
+      $this->renderAlert('warning', $this->LANG['alert_warning_title'], $this->LANG['att_upl_exists_subject'], $this->LANG['att_upl_exists_text']);
+      return;
+    }
+
     if ($UPL->uploadFile()) {
       $this->attachmentModel->create($UPL->the_file, $this->userLoggedIn->username);
       $fileid = $this->attachmentModel->getId($UPL->the_file);
@@ -201,6 +207,31 @@ class AttachmentsController extends BaseController
 
   //---------------------------------------------------------------------------
   /**
+   * Whether a file name is taken by a file the logged in user may not replace.
+   *
+   * The database record is checked as well as the disk: its file name lookup
+   * ignores case, so on a case sensitive file system "A.pdf" finds the record
+   * of "a.pdf" although no file "A.pdf" exists.
+   *
+   * @param string $fileName File name of the upload
+   * @param string $uplDir   Upload directory path
+   *
+   * @return bool True if the upload must be rejected
+   */
+  private function isForeignFile(string $fileName, string $uplDir): bool {
+    if ($this->userLoggedIn->is_system) {
+      return false;
+    }
+    $uploader = $this->attachmentModel->getUploader($fileName);
+    if ($uploader === false) {
+      // No record: a file copied into the folder by hand has no owner
+      return is_file($uplDir . $fileName);
+    }
+    return $uploader !== $this->userLoggedIn->username;
+  }
+
+  //---------------------------------------------------------------------------
+  /**
    * Handles the file deletion process.
    *
    * @param string $uplDir Upload directory path
@@ -229,29 +260,36 @@ class AttachmentsController extends BaseController
   /**
    * Handles updates to file sharing permissions.
    *
+   * Only the uploader of a file and the system administrator may change its
+   * shares. The view disables the controls for everyone else, but the request
+   * can be forged, so the rule is enforced here.
+   *
    * @return void
    */
   private function handleShareUpdates() {
     $files = $this->attachmentModel->getAll();
     foreach ($files as $file) {
-      if (isset($_POST['btn_updateShares' . $file['id']])) {
-        $this->userAttachmentModel->deleteFile($file['id']);
-        if (isset($_POST['sel_shares' . $file['id']])) {
-          foreach ($_POST['sel_shares' . $file['id']] as $uto) {
-            $this->userAttachmentModel->create($uto, $file['id']);
-          }
-        }
-        $uploader = $this->attachmentModel->getUploaderById($file['id']);
-        if ($uploader !== false) {
-          $this->userAttachmentModel->create($uploader, $file['id']);
+      // The database returns the id as an integer, the models expect a string
+      $fileid = (string) $file['id'];
+      $update = isset($_POST['btn_updateShares' . $fileid]);
+      if (!$update && !isset($_POST['btn_clearShares' . $fileid])) {
+        continue;
+      }
+
+      $uploader = $this->attachmentModel->getUploaderById($fileid);
+      if (!$this->userLoggedIn->is_system && $this->userLoggedIn->username !== $uploader) {
+        continue;
+      }
+
+      $this->userAttachmentModel->deleteFile($fileid);
+      if ($update && isset($_POST['sel_shares' . $fileid])) {
+        foreach ((array) $_POST['sel_shares' . $fileid] as $uto) {
+          $this->userAttachmentModel->create((string) $uto, $fileid);
         }
       }
-      elseif (isset($_POST['btn_clearShares' . $file['id']])) {
-        $this->userAttachmentModel->deleteFile($file['id']);
-        $uploader = $this->attachmentModel->getUploaderById($file['id']);
-        if ($uploader !== false) {
-          $this->userAttachmentModel->create($uploader, $file['id']);
-        }
+      // An empty uploader means the account was deleted: there is nobody to add
+      if ($uploader !== false && $uploader !== '') {
+        $this->userAttachmentModel->create($uploader, $fileid);
       }
     }
   }

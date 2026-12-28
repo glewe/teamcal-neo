@@ -602,6 +602,7 @@ class LanguageLoader
       'dataprivacy'       => ['gdpr'],
       'daynote'           => ['daynote'],
       'declination'       => ['declination'],
+      'download'          => [],
       'gdpr'              => ['gdpr'],
       'groupcalendaredit' => ['calendar', 'absence'],
       'groupedit'         => ['group'],

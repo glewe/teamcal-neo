@@ -27,3 +27,5 @@ $LANG['att_shareWith_all'] = 'All';
 $LANG['att_shareWith_group'] = 'Group';
 $LANG['att_shareWith_role'] = 'Role';
 $LANG['att_shareWith_user'] = 'User';
+$LANG['att_upl_exists_subject'] = 'File already exists';
+$LANG['att_upl_exists_text'] = 'A file with this name already exists and belongs to someone else. Please rename your file and upload it again.';

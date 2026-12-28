@@ -1,5 +1,75 @@
 # TeamCal Neo Upgrade Information
 
+## [6.3.0] -> [6.3.1]
+
+> **Security improvement.** This version protects your attachments. Until now, anyone who
+> knew the name of an uploaded file could open it without logging in, and a user with the
+> upload permission could replace another user's file by uploading one with the same name.
+> Updating is recommended for every installation.
+
+**Requirements:** unchanged (PHP 8.2 or newer, MariaDB 10.4+ or MySQL 8.0+). For Apache,
+see "Server configuration" below. You can upgrade from 6.3.0. Older versions: upgrade to
+6.3.0 first.
+
+> **No database changes** — no SQL upgrade script needs to be run.
+
+### Replace the files
+
+1. Back up your files and your database.
+2. Delete all files and folders from your TeamCal Neo installation directory, **except** the
+   `.env` file and the folder `public/upload`.
+3. Download the new release and unzip all files into the same directory. If your FTP client
+   asks whether to overwrite files in `public/upload`, choose **skip**.
+4. **Make sure the new file `public/upload/files/.htaccess` is uploaded.** It is in the
+   folder you kept, and many FTP clients hide files starting with a dot. Without it your
+   attachments are **not** protected.
+5. Delete `installation.php` from the root directory.
+6. If PHP runs as another user than your FTP user, make the folders `cache`, `temp` and
+   `temp/twig` writable for it again.
+
+### Server configuration
+
+- **Apache:** the new rule needs `AllowOverride All` (or at least
+  `AuthConfig FileInfo Options`) for the TeamCal Neo directory, and `mod_rewrite`. Without
+  `mod_rewrite`, direct links to files in `public/upload/files` are refused (403), so images
+  embedded with such a link no longer show.
+- **nginx** ignores `.htaccess` files. Add this to the `server` block, then reload nginx.
+  Without it, your attachments are **not** protected:
+
+  ```nginx
+  rewrite "(?i)^(.*)/public/upload/files/(.+)$" $1/index.php?action=download&file=$2? last;
+  ```
+
+- **Other servers:** send every request for `/public/upload/files/<name>` to
+  `/index.php?action=download&file=<name>`.
+
+### Check
+
+7. Log in as administrator and check that the footer shows version 6.3.1.
+8. On the **Attachments** page, upload a test file and share it with one user. Copy the
+   address `https://your-domain.com/tcneo/public/upload/files/<name of your file>` and open
+   it in a private browser window, where you are not logged in. You should get "404 Not
+   Found", not the file. Delete the test file afterwards.
+9. Open your home page without being logged in and check that its images still show.
+
+### What changes for your users
+
+- **Attachments** can only be opened by the users they are shared with and by the
+  administrator, who must be logged in. This also applies to old direct links.
+- **Files used in the welcome text** (images and links) stay **public**, whatever their
+  share list says, because everyone sees the home page.
+- **Images in messages** that were uploaded on the Attachments page are only visible to the
+  users they are shared with.
+- **Files you copied into `public/upload/files` by hand** have no share list and stay
+  **public**. Do not put confidential documents
+  there this way, upload them on the Attachments page instead.
+- **File types:** from that folder only the allowed upload types and `jpeg` and `webp` are
+  delivered. Other files, for example `svg` images copied in by hand, no longer load.
+- **Uploading a file whose name is already used** by someone else's file is refused. Rename
+  the file and upload it again. Only the administrator can replace such a file.
+- **Share list:** only the uploader of a file and the administrator can change it. The
+  buttons *Update* and *Clear*, which ended in an error, work again.
+
 ## [6.2.x] -> [6.3.0]
 
 6.3.0 brings the absence request and approval workflow and a more fine-grained permission

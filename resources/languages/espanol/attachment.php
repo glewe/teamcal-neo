@@ -27,3 +27,5 @@ $LANG['att_shareWith_all'] = 'Todo';
 $LANG['att_shareWith_group'] = 'Grupo';
 $LANG['att_shareWith_role'] = 'Rol';
 $LANG['att_shareWith_user'] = 'Usuario';
+$LANG['att_upl_exists_subject'] = 'El archivo ya existe';
+$LANG['att_upl_exists_text'] = 'Ya existe un archivo con este nombre que pertenece a otra persona. Cambie el nombre de su archivo y súbalo de nuevo.';

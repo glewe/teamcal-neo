@@ -2,6 +2,25 @@
 $releases = [
   //---------------------------------------------------------------------------
   [
+    'version' => '6.3.1',
+    'date' => '2026-12-28',
+    'info' => 'Bigfix release',
+    'bugfixes' => [
+      [ 'summary' => 'Fix uploaded files being accessible to anyone who knew their address, without logging in', 'issue' => '' ],
+      [ 'summary' => "Fix an upload with the name of another user's file replacing that file and giving the uploader access to it", 'issue' => '' ],
+      [ 'summary' => 'Fix the Update and Clear buttons of the attachment shares ending in an error', 'issue' => '' ],
+      [ 'summary' => 'Fix the server not checking that only the uploader or the administrator changes the shares of an attachment', 'issue' => '' ],
+      [ 'summary' => 'Fix an error on every page for a logged-in user without a stored language option', 'issue' => '' ],
+    ],
+    'features' => [
+    ],
+    'improvements' => [
+    ],
+    'removals' => [
+    ],
+  ],
+  //---------------------------------------------------------------------------
+  [
     'version' => '6.3.0',
     'date' => '2026-12-08',
     'info' => 'Feature release: approval workflow with requests, and separate permissions for the administration areas. Upgrading from 6.2.x comes with a small database update script (see doc/UPGRADEINFO.md). Absence types with "approval required" no longer write the days directly, and existing admin grants are copied to the new permissions.',

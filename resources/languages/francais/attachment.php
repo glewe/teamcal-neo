@@ -27,3 +27,5 @@ $LANG['att_shareWith_all'] = 'Tout le monde';
 $LANG['att_shareWith_group'] = 'Groupe';
 $LANG['att_shareWith_role'] = 'Rôle';
 $LANG['att_shareWith_user'] = 'Utilisateur';
+$LANG['att_upl_exists_subject'] = 'Le fichier existe déjà';
+$LANG['att_upl_exists_text'] = 'Un fichier portant ce nom existe déjà et appartient à quelqu\'un d\'autre. Veuillez renommer votre fichier et le téléverser à nouveau.';

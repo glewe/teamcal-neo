@@ -23,6 +23,7 @@ return array(
     'App\\Controllers\\DataprivacyController' => $baseDir . '/src/Controllers/DataprivacyController.php',
     'App\\Controllers\\DaynoteController' => $baseDir . '/src/Controllers/DaynoteController.php',
     'App\\Controllers\\DeclinationController' => $baseDir . '/src/Controllers/DeclinationController.php',
+    'App\\Controllers\\DownloadController' => $baseDir . '/src/Controllers/DownloadController.php',
     'App\\Controllers\\GroupCalendarEditController' => $baseDir . '/src/Controllers/GroupCalendarEditController.php',
     'App\\Controllers\\GroupEditController' => $baseDir . '/src/Controllers/GroupEditController.php',
     'App\\Controllers\\GroupsController' => $baseDir . '/src/Controllers/GroupsController.php',

@@ -51,9 +51,9 @@
                         <div class="col-lg-5">
                           <input class="form-check-input me-1 mt-2" name="chk_file[]" value="{{ file.fname }}" tabindex="{{ nextTabindex() }}" type="checkbox" {{ not file.isOwner ? "disabled" : "" }}>
                           {% if file.ext in CONF.imgExtensions %}
-                            <a class="image-popup" href="{{ constant('APP_UPL_DIR') ~ file.fname }}" title="{{ file.fname }}"><img src="{{ constant('APP_UPL_DIR') ~ file.fname }}" alt="" style="width: 24px; height: 24px;"></a>
+                            <a class="image-popup" href="index.php?action=download&amp;file={{ file.fname|url_encode }}" title="{{ file.fname }}"><img src="index.php?action=download&amp;file={{ file.fname|url_encode }}" alt="" style="width: 24px; height: 24px;"></a>
                           {% else %}
-                            <a href="{{ constant('APP_UPL_DIR') ~ file.fname }}"><img src="public/images/icons/mimetypes/{{ file.ext }}.png" alt="" style="width: 24px; height: 24px;"></a>
+                            <a href="index.php?action=download&amp;file={{ file.fname|url_encode }}"><img src="public/images/icons/mimetypes/{{ file.ext }}.png" alt="" style="width: 24px; height: 24px;"></a>
                           {% endif %}
                           {{ file.fname }}
                         </div>
@@ -76,7 +76,7 @@
                           </div>
                         </div>
                         <div class="col-lg-2 text-end">
-                          <a href="{{ constant('APP_UPL_DIR') ~ file.fname }}" class="btn btn-info btn-sm" tabindex="{{ nextTabindex() }}" title="{{ file.fname }}">{{ LANG.btn_download_view }}</a>
+                          <a href="index.php?action=download&amp;file={{ file.fname|url_encode }}" class="btn btn-info btn-sm" tabindex="{{ nextTabindex() }}" title="{{ file.fname }}">{{ LANG.btn_download_view }}</a>
                         </div>
                       </div>
                     {% endfor %}

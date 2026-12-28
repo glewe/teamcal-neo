@@ -1,0 +1,22 @@
+# Attachments are not served directly: every request goes to index.php, which
+# checks the share list of the file (src/Controllers/DownloadController.php).
+#
+# On nginx or other servers, apply an equivalent rule in the server configuration:
+# rewrite /public/upload/files/<name> to /index.php?action=download&file=<name>.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Keep the URL path of the installation, which may be a subfolder. It goes
+  # through a variable because the B flag (needed for "&" in file names) would
+  # also escape the slashes of a %1 back reference.
+  RewriteCond %{REQUEST_URI} ^(.*)/public/upload/files/ [NC]
+  RewriteRule ^ - [E=TCN_BASE:%1]
+  RewriteCond %{REQUEST_URI} /public/upload/files/ [NC]
+  RewriteRule ^(.+)$ %{ENV:TCN_BASE}/index.php?action=download&file=$1 [L,B]
+  # Anything not rewritten above is refused
+  RewriteRule ^ - [F]
+</IfModule>
+
+# Without mod_rewrite the files are reachable through the application only
+<IfModule !mod_rewrite.c>
+  Require all denied
+</IfModule>

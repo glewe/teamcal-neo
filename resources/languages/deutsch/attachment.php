@@ -27,3 +27,5 @@ $LANG['att_shareWith_user'] = 'Benutzer';
 $LANG['att_tab_files'] = 'Dateien';
 $LANG['att_tab_upload'] = 'Hochladen';
 $LANG['att_title'] = 'Anhänge';
+$LANG['att_upl_exists_subject'] = 'Datei existiert bereits';
+$LANG['att_upl_exists_text'] = 'Eine Datei mit diesem Namen existiert bereits und gehört jemand anderem. Bitte benenne deine Datei um und lade sie erneut hoch.';

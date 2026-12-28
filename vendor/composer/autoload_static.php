@@ -137,6 +137,7 @@ class ComposerStaticInita1bb706dc02af0753880c89c6201af3a
         'App\\Controllers\\DataprivacyController' => __DIR__ . '/../..' . '/src/Controllers/DataprivacyController.php',
         'App\\Controllers\\DaynoteController' => __DIR__ . '/../..' . '/src/Controllers/DaynoteController.php',
         'App\\Controllers\\DeclinationController' => __DIR__ . '/../..' . '/src/Controllers/DeclinationController.php',
+        'App\\Controllers\\DownloadController' => __DIR__ . '/../..' . '/src/Controllers/DownloadController.php',
         'App\\Controllers\\GroupCalendarEditController' => __DIR__ . '/../..' . '/src/Controllers/GroupCalendarEditController.php',
         'App\\Controllers\\GroupEditController' => __DIR__ . '/../..' . '/src/Controllers/GroupEditController.php',
         'App\\Controllers\\GroupsController' => __DIR__ . '/../..' . '/src/Controllers/GroupsController.php',
